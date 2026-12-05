@@ -86,6 +86,16 @@ certificates:
     pfx:
       password: xxx
       format: SHA256
+    hooks:
+      vars:
+        unit: nginx
+      deploy:
+        - reload
+        - name: push
+          vars:
+            host: edge1.example.com
+      post:
+        - notify
 
 hooks:
   pre:
@@ -97,6 +107,21 @@ hooks:
   post:
     command: "./my-post-hook.sh"
     timeout: 3s
+
+hookScripts:
+  reload:
+    argv:
+      - systemctl
+      - reload
+      - '{{ .Vars.unit }}'
+    timeout: 30s
+  push:
+    script: |
+      scp {{ .Cert.Path | shq }} {{ .Cert.KeyPath | shq }} {{ .Vars.host | shq }}:/etc/ssl/
+  notify:
+    argv:
+      - ./notify.sh
+      - '{{ .Cert.Name }}'
 
 log:
   level: debug

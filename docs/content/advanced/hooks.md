@@ -100,6 +100,101 @@ hooks:
 {{% /tab %}}
 {{< /tabs >}}
 
+## Hook Scripts
+
+{{% notice note %}}
+Hook scripts are only available with a configuration file.
+{{% /notice %}}
+
+Each certificate can reference named hook scripts for each stage (`pre`, `deploy`, `post`).
+They are run after the global hook of the same stage, in the order of the list.
+
+Pre-hooks and deploy-hooks stop at the first failure.
+All post-hooks are run, even if some of them fail.
+
+A hook script is either a command with its arguments (`argv`), or a shell script (`script`) run with `/bin/sh -c`.
+The name of the hook script is passed to the shell as `$0`.
+
+```yaml
+hookScripts:
+  reload:
+    argv:
+      - systemctl
+      - reload
+      - '{{ .Vars.unit }}'
+  push:
+    script: |
+      scp "$LEGO_HOOK_CERT_PATH" "$LEGO_HOOK_CERT_KEY_PATH" "$LEGO_HOOK_VAR_HOST:/etc/ssl/"
+      ssh "$LEGO_HOOK_VAR_HOST" systemctl reload "$LEGO_HOOK_VAR_UNIT"
+
+certificates:
+  web:
+    challenge: http-01
+    domains:
+      - example.com
+    hooks:
+      vars:
+        unit: nginx
+      deploy:
+        - reload
+        - name: push
+          vars:
+            host: edge1.example.com
+        - name: push
+          vars:
+            host: edge2.example.com
+```
+
+### Variables
+
+The variables of a certificate are defined in `certificates.*.hooks.vars`.
+Each reference to a hook script can override them with its own `vars`.
+
+The variables are passed to the hooks as environment variables named `LEGO_HOOK_VAR_<NAME>`, where `<NAME>` is the variable name in uppercase.
+The global hooks also receive the variables of the certificate.
+
+### Templates
+
+The elements of `argv` and the `script` are rendered with [Go templates](https://pkg.go.dev/text/template).
+The following data is available:
+
+| Template field        | Environment variable equivalent  |
+|-----------------------|----------------------------------|
+| `.Account.ID`         | `LEGO_HOOK_ACCOUNT_ID`           |
+| `.Account.Email`      | `LEGO_HOOK_ACCOUNT_EMAIL`        |
+| `.Account.Server`     | `LEGO_HOOK_ACCOUNT_SERVER`       |
+| `.Cert.Name`          | `LEGO_HOOK_CERT_NAME`            |
+| `.Cert.NameSanitized` | `LEGO_HOOK_CERT_NAME_SANITIZED`  |
+| `.Cert.KeyType`       | `LEGO_HOOK_CERT_KEY_TYPE`        |
+| `.Cert.Domains`       | `LEGO_HOOK_CERT_DOMAINS` (list)  |
+| `.Cert.Path`          | `LEGO_HOOK_CERT_PATH`            |
+| `.Cert.KeyPath`       | `LEGO_HOOK_CERT_KEY_PATH`        |
+| `.Cert.IssuerPath`    | `LEGO_HOOK_ISSUER_CERT_PATH`     |
+| `.Cert.PEMPath`       | `LEGO_HOOK_CERT_PEM_PATH`        |
+| `.Cert.PFXPath`       | `LEGO_HOOK_CERT_PFX_PATH`        |
+| `.Vars.<name>`        | `LEGO_HOOK_VAR_<NAME>`           |
+
+The paths are empty in the pre-hooks.
+Using an undefined variable is an error.
+
+The [Sprig](https://masterminds.github.io/sprig/) functions are available,
+and `shq` quotes a value (or each element of a list) for a POSIX shell:
+
+```yaml
+hookScripts:
+  push:
+    script: |
+      for host in {{ splitList "," .Vars.hosts | shq }}; do
+        scp {{ .Cert.Path | shq }} "$host:/etc/ssl/"
+      done
+```
+
+{{% notice tip %}}
+Inside a `script`, prefer the environment variables (e.g. `"$LEGO_HOOK_VAR_HOST"`) to the template fields.
+The value of a quoted environment variable is never interpreted by the shell,
+whereas a template field must be quoted with `shq` (the Sprig functions `quote` and `squote` are not safe for the shell).
+{{% /notice %}}
+
 ## Environment Variables
 
 Some details are passed through environment variables to help you with your hooks:
@@ -118,6 +213,7 @@ Some details are passed through environment variables to help you with your hook
 | `LEGO_HOOK_ISSUER_CERT_PATH`    | The path of the issuer certificate.                  |
 | `LEGO_HOOK_CERT_PEM_PATH`       | (only with `--pem`) The path to the PEM certificate. |
 | `LEGO_HOOK_CERT_PFX_PATH`       | (only with `--pfx`) The path to the PFX certificate. |
+| `LEGO_HOOK_VAR_<NAME>`          | (only with hook variables) The value of a variable.  |
 
 ## Use Case
 
@@ -150,6 +246,8 @@ The hooks must be a system-executable: binary or script with a proper shebang (e
 
 There is neither subshell nor shell interpretation.
 Arguments are allowed, but there is no shell-escaping support (spaces inside arguments or paths are not supported).
+The `argv` of the [hook scripts]({{% ref "advanced/hooks/#hook-scripts" %}}) is not interpreted by a shell either,
+but each element is a separate argument, so the arguments can contain spaces.
 
 The hooks run in the same environment as lego, augmented with `LEGO_HOOK_*` variables.
 

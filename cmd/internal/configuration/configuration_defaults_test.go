@@ -597,3 +597,23 @@ func Test_applyDefaultHooks(t *testing.T) {
 		})
 	}
 }
+
+func Test_applyHookScriptsDefaults(t *testing.T) {
+	cfg := &Configuration{
+		HookScripts: map[string]*HookScript{
+			"a": {Script: "echo"},
+			"b": {Argv: []string{"echo"}, Timeout: 1 * time.Minute},
+		},
+	}
+
+	applyHookScriptsDefaults(cfg)
+
+	expected := &Configuration{
+		HookScripts: map[string]*HookScript{
+			"a": {ID: "a", Script: "echo", Timeout: 2 * time.Minute},
+			"b": {ID: "b", Argv: []string{"echo"}, Timeout: 1 * time.Minute},
+		},
+	}
+
+	assert.Equal(t, expected, cfg)
+}

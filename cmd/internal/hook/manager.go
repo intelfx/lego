@@ -40,10 +40,10 @@ func NewManager(certsStorage *storage.CertificatesStorage, options ...Option) *M
 	return m
 }
 
-// Clone creates a new hook Manager.
+// Clone creates a new hook Manager, and applies the options to it.
 // The metadata is cloned too.
-func (h *Manager) Clone() *Manager {
-	return &Manager{
+func (h *Manager) Clone(options ...Option) *Manager {
+	m := &Manager{
 		certsStorage: h.certsStorage,
 		metadata:     h.metadata.clone(),
 		vars:         maps.Clone(h.vars),
@@ -51,6 +51,12 @@ func (h *Manager) Clone() *Manager {
 		deploy:       slices.Clone(h.deploy),
 		post:         slices.Clone(h.post),
 	}
+
+	for _, option := range options {
+		option(m)
+	}
+
+	return m
 }
 
 // PreForDomains runs the pre-hooks if defined.

@@ -1,0 +1,31 @@
+challenges:
+  one:
+    http: {}
+
+hookScripts:
+  reload:
+    argv:
+      - systemctl
+      - reload
+      - '{{ .Vars.unit }}'
+    timeout: 30s
+  push:
+    script: |
+      scp {{ .Cert.Path | shq }} {{ .Vars.host | shq }}:/etc/ssl/
+
+certificates:
+  foo:
+    challenge: one
+    domains:
+      - example.com
+    hooks:
+      vars:
+        unit: nginx
+      deploy:
+        - reload
+        - name: push
+          vars:
+            host: edge1.example.com
+        - name: push
+          vars:
+            host: edge2.example.com

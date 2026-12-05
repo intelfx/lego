@@ -1,0 +1,44 @@
+challenges:
+  mychallenge:
+    http:
+      address: ":5009"
+
+hookScripts:
+  record:
+    script: |
+      echo "$0 {{ .Vars.stage }} {{ .Cert.Name }} $LEGO_HOOK_VAR_LABEL" >> .lego/hooks.log
+  check-cert:
+    argv:
+      # NOTE: this dance is needed because e2e tests run lego with empty $PATH
+      - /bin/sh
+      - -c
+      - 'test -s "$1"'
+      - check-cert
+      - '{{ .Cert.Path }}'
+
+certificates:
+  'example.localhost':
+    challenge: mychallenge
+    domains:
+      - acme.localhost
+    hooks:
+      vars:
+        label: foo
+      pre:
+        - name: record
+          vars:
+            stage: pre
+      deploy:
+        - check-cert
+        - name: record
+          vars:
+            stage: deploy
+      post:
+        - name: record
+          vars:
+            stage: post
+
+accounts:
+  foo:
+    server: https://localhost:17000/dir
+    acceptsTermsOfService: true

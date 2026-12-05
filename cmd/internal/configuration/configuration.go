@@ -1,9 +1,11 @@
 package configuration
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/go-acme/lego/v5/certcrypto"
+	"go.yaml.in/yaml/v3"
 )
 
 type Configuration struct {
@@ -15,6 +17,7 @@ type Configuration struct {
 	Challenges   map[string]*Challenge   `yaml:"challenges,omitempty"`
 	Certificates map[string]*Certificate `yaml:"certificates,omitempty"`
 	Hooks        *Hooks                  `yaml:"hooks,omitempty"`
+	HookScripts  map[string]*HookScript  `yaml:"hookScripts,omitempty"`
 	Log          *Log                    `yaml:"log,omitempty"`
 }
 
@@ -115,6 +118,8 @@ type Certificate struct {
 	Renew *RenewConfiguration `yaml:"renew,omitempty"`
 
 	PFX *PFX `yaml:"pfx,omitempty"`
+
+	Hooks *CertificateHooks `yaml:"hooks,omitempty"`
 }
 
 type RenewConfiguration struct {
@@ -148,6 +153,69 @@ type Hooks struct {
 type Hook struct {
 	Cmd     string        `yaml:"command,omitempty"`
 	Timeout time.Duration `yaml:"timeout,omitempty"`
+}
+
+// HookScript is a hook action referenced by the certificates.
+// Argv and Script are mutually exclusive, and both are templates.
+type HookScript struct {
+	ID string `yaml:"-"`
+
+	Argv    []string      `yaml:"argv,omitempty"`
+	Script  string        `yaml:"script,omitempty"`
+	Timeout time.Duration `yaml:"timeout,omitempty"`
+}
+
+// CertificateHooks are the hook scripts run for a certificate, in addition to the global hooks.
+type CertificateHooks struct {
+	Pre    []*HookScriptRef `yaml:"pre,omitempty"`
+	Deploy []*HookScriptRef `yaml:"deploy,omitempty"`
+	Post   []*HookScriptRef `yaml:"post,omitempty"`
+
+	// Vars are passed to all the hooks of the certificate.
+	Vars map[string]string `yaml:"vars,omitempty"`
+}
+
+// HookScriptRef is a reference to a hook script.
+// In YAML, it is either the name of the hook script, or an object.
+type HookScriptRef struct {
+	Name string `yaml:"name"`
+
+	// Vars override the variables of the certificate.
+	Vars map[string]string `yaml:"vars,omitempty"`
+}
+
+// hookScriptRef is used to decode and encode HookScriptRef as an object.
+type hookScriptRef HookScriptRef
+
+func (r *HookScriptRef) UnmarshalYAML(value *yaml.Node) error {
+	switch value.Kind {
+	case yaml.ScalarNode:
+		r.Name = value.Value
+
+		return nil
+
+	case yaml.MappingNode:
+		// The unknown fields are checked manually because Node.Decode does not inherit the decoder options.
+		for i := 0; i < len(value.Content); i += 2 {
+			key := value.Content[i]
+			if key.Value != "name" && key.Value != "vars" {
+				return fmt.Errorf("line %d: field %s not found in type %T", key.Line, key.Value, *r)
+			}
+		}
+
+		return value.Decode((*hookScriptRef)(r))
+
+	default:
+		return fmt.Errorf("line %d: a hook script reference must be a name or an object", value.Line)
+	}
+}
+
+func (r *HookScriptRef) MarshalYAML() (any, error) {
+	if len(r.Vars) == 0 {
+		return r.Name, nil
+	}
+
+	return (*hookScriptRef)(r), nil
 }
 
 type Log struct {
