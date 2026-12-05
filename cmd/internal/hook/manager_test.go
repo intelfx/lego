@@ -3,6 +3,7 @@ package hook
 import (
 	"maps"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,11 +124,11 @@ func Test_Manager(t *testing.T) {
 			err := manager.PreForDomains(t.Context(), "a", request)
 			require.NoError(t, err)
 
-			t.Log("pre", manager.metadata)
+			t.Log("pre", manager.metadata.env())
 
 			maps.Copy(expectedMetadata, test.metadataPre)
 
-			assertMetadata(t, manager.metadata, expectedMetadata)
+			assertMetadata(t, envMap(manager.metadata.env()), expectedMetadata)
 
 			resource := &certificate.Resource{
 				ID:      "b",
@@ -138,18 +139,18 @@ func Test_Manager(t *testing.T) {
 			err = manager.Deploy(t.Context(), resource, &storage.SaveOptions{})
 			require.NoError(t, err)
 
-			t.Log("deploy", manager.metadata)
+			t.Log("deploy", manager.metadata.env())
 
 			maps.Copy(expectedMetadata, test.metadataDeploy)
 
-			assertMetadata(t, manager.metadata, expectedMetadata)
+			assertMetadata(t, envMap(manager.metadata.env()), expectedMetadata)
 
 			err = manager.Post(t.Context())
 			require.NoError(t, err)
 
-			t.Log("post", manager.metadata)
+			t.Log("post", manager.metadata.env())
 
-			assertMetadata(t, manager.metadata, expectedMetadata)
+			assertMetadata(t, envMap(manager.metadata.env()), expectedMetadata)
 		})
 	}
 }
@@ -166,6 +167,17 @@ func assertMetadata(t *testing.T, metadata map[string]string, expected map[strin
 	}
 
 	assert.Len(t, metadata, len(expected))
+}
+
+func envMap(env []string) map[string]string {
+	m := make(map[string]string)
+
+	for _, e := range env {
+		k, v, _ := strings.Cut(e, "=")
+		m[k] = v
+	}
+
+	return m
 }
 
 func Test_Manager_errors(t *testing.T) {
