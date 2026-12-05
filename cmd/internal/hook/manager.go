@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"time"
 
 	"github.com/go-acme/lego/v5/certcrypto"
 	"github.com/go-acme/lego/v5/certificate"
@@ -13,17 +13,14 @@ import (
 	"github.com/go-acme/lego/v5/log"
 )
 
-// Action represents a hook action.
-type Action struct {
-	Argv    []string
-	Timeout time.Duration
-}
-
 // Manager manages hooks.
 type Manager struct {
 	certsStorage *storage.CertificatesStorage
 
 	metadata Metadata
+
+	// vars are the variables passed to all the actions.
+	vars map[string]string
 
 	pre    []*Action
 	deploy []*Action
@@ -49,6 +46,7 @@ func (h *Manager) Clone() *Manager {
 	return &Manager{
 		certsStorage: h.certsStorage,
 		metadata:     h.metadata.clone(),
+		vars:         maps.Clone(h.vars),
 		pre:          slices.Clone(h.pre),
 		deploy:       slices.Clone(h.deploy),
 		post:         slices.Clone(h.post),
@@ -153,5 +151,23 @@ func (h *Manager) launchAll(ctx context.Context, actions []*Action) error {
 }
 
 func (h *Manager) launch(ctx context.Context, action *Action) error {
-	return Launch(ctx, action.Argv, action.Timeout, h.metadata.env())
+	err := h.launchAction(ctx, action)
+	if err != nil && action.Name != "" {
+		return fmt.Errorf("%s: %w", action.Name, err)
+	}
+
+	return err
+}
+
+func (h *Manager) launchAction(ctx context.Context, action *Action) error {
+	vars := make(map[string]string)
+	maps.Copy(vars, h.vars)
+	maps.Copy(vars, action.Vars)
+
+	argv, err := action.command(newTemplateData(&h.metadata, vars))
+	if err != nil {
+		return err
+	}
+
+	return Launch(ctx, argv, action.Timeout, append(h.metadata.env(), varsToEnv(vars)...))
 }
