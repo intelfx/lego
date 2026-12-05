@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"maps"
 	"strings"
 	"time"
 
@@ -30,6 +31,42 @@ func WithDeploy(cmd string, timeout time.Duration) Option {
 func WithPost(cmd string, timeout time.Duration) Option {
 	return func(m *Manager) {
 		m.post = appendCommand(m.post, cmd, timeout)
+	}
+}
+
+// WithPreActions adds pre-hook actions.
+func WithPreActions(actions ...*Action) Option {
+	return func(m *Manager) {
+		m.pre = append(m.pre, actions...)
+	}
+}
+
+// WithDeployActions adds deploy-hook actions.
+func WithDeployActions(actions ...*Action) Option {
+	return func(m *Manager) {
+		m.deploy = append(m.deploy, actions...)
+	}
+}
+
+// WithPostActions adds post-hook actions.
+func WithPostActions(actions ...*Action) Option {
+	return func(m *Manager) {
+		m.post = append(m.post, actions...)
+	}
+}
+
+// WithVars adds variables passed to all the actions.
+func WithVars(vars map[string]string) Option {
+	return func(m *Manager) {
+		if len(vars) == 0 {
+			return
+		}
+
+		if m.vars == nil {
+			m.vars = make(map[string]string)
+		}
+
+		maps.Copy(m.vars, vars)
 	}
 }
 
