@@ -2,7 +2,10 @@ package hook
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -246,4 +249,106 @@ func Test_Manager_errors(t *testing.T) {
 			test.requirePost(t, err)
 		})
 	}
+}
+
+func Test_Manager_multipleActions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("skipping test on Windows")
+	}
+
+	certificatesStorage := storage.NewCertificatesStorage(t.TempDir())
+
+	// A label of "!" is a failing action, any other label is recorded into the output file.
+	testCases := []struct {
+		desc          string
+		pre           []string
+		deploy        []string
+		post          []string
+		requirePre    require.ErrorAssertionFunc
+		requireDeploy require.ErrorAssertionFunc
+		requirePost   require.ErrorAssertionFunc
+		expected      []string
+	}{
+		{
+			desc:          "all succeed",
+			pre:           []string{"pre1", "pre2"},
+			deploy:        []string{"deploy1", "deploy2"},
+			post:          []string{"post1", "post2"},
+			requirePre:    require.NoError,
+			requireDeploy: require.NoError,
+			requirePost:   require.NoError,
+			expected:      []string{"pre1", "pre2", "deploy1", "deploy2", "post1", "post2"},
+		},
+		{
+			desc:          "pre-hooks stop at the first failure",
+			pre:           []string{"pre1", "!", "pre2"},
+			requirePre:    require.Error,
+			requireDeploy: require.NoError,
+			requirePost:   require.NoError,
+			expected:      []string{"pre1"},
+		},
+		{
+			desc:          "deploy-hooks stop at the first failure",
+			deploy:        []string{"deploy1", "!", "deploy2"},
+			requirePre:    require.NoError,
+			requireDeploy: require.Error,
+			requirePost:   require.NoError,
+			expected:      []string{"deploy1"},
+		},
+		{
+			desc:          "post-hooks are all run",
+			post:          []string{"!", "post1", "!", "post2"},
+			requirePre:    require.NoError,
+			requireDeploy: require.NoError,
+			requirePost:   require.Error,
+			expected:      []string{"post1", "post2"},
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.desc, func(t *testing.T) {
+			t.Parallel()
+
+			output := filepath.Join(t.TempDir(), "output")
+
+			manager := NewManager(certificatesStorage)
+			manager.pre = recordingActions(output, test.pre)
+			manager.deploy = recordingActions(output, test.deploy)
+			manager.post = recordingActions(output, test.post)
+
+			request := certificate.ObtainRequest{
+				Domains: []string{"example.com"},
+				KeyType: certcrypto.EC256,
+			}
+
+			err := manager.PreForDomains(t.Context(), "a", request)
+			test.requirePre(t, err)
+
+			err = manager.Deploy(t.Context(), &certificate.Resource{ID: "a"}, &storage.SaveOptions{})
+			test.requireDeploy(t, err)
+
+			err = manager.Post(t.Context())
+			test.requirePost(t, err)
+
+			data, err := os.ReadFile(output)
+			require.NoError(t, err)
+
+			assert.Equal(t, test.expected, strings.Fields(string(data)))
+		})
+	}
+}
+
+func recordingActions(output string, labels []string) []*Action {
+	var actions []*Action
+
+	for _, label := range labels {
+		argv := []string{"sh", "-c", `echo "$1" >> "$0"`, output, label}
+		if label == "!" {
+			argv = []string{"false"}
+		}
+
+		actions = append(actions, &Action{Argv: argv, Timeout: 1 * time.Second})
+	}
+
+	return actions
 }
