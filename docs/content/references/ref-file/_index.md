@@ -190,6 +190,46 @@ certificates:
       # Optional.
       # Default: RC2
       format: PBMAC1
+
+    # The hook scripts to run for this certificate.
+    # They are run after the global hooks of the same stage, in the order of the list.
+    #
+    # Optional.
+    hooks:
+      # The variables passed to all the hooks of this certificate (including the global hooks).
+      # The names must only contain letters, digits, and underscores, and must not start with a digit.
+      #
+      # Optional.
+      vars:
+        unit: nginx
+
+      # The pre-hooks.
+      # Each element is either the name of a hook script, or an object with the name and variables.
+      #
+      # Optional.
+      pre:
+        - stop-proxy
+
+      # The deploy-hooks.
+      #
+      # Optional.
+      deploy:
+        - reload
+        - name: push
+          # The variables of this reference, they override the variables of the certificate.
+          #
+          # Optional.
+          vars:
+            host: edge1.example.com
+        - name: push
+          vars:
+            host: edge2.example.com
+
+      # The post-hooks.
+      #
+      # Optional.
+      post:
+        - start-proxy
 ```
 
 ## Challenges
@@ -523,4 +563,39 @@ hooks:
     # optional.
     # Default: 2 minutes.
     timeout: 3s
+```
+
+## Hook Scripts
+
+```yml
+# Hook scripts referenced by the certificates (`certificates.*.hooks`).
+# The arguments and the scripts are Go templates.
+#
+# Optional.
+hookScripts:
+
+  # The ID/Name of the hook script.
+  reload:
+    # The command and its arguments.
+    # There is no shell interpretation, and each element is rendered separately.
+    #
+    # Mutually exclusive with `script`.
+    argv:
+      - systemctl
+      - reload
+      - '{{ .Vars.unit }}'
+
+    # The timeout of the command.
+    #
+    # Optional.
+    # Default: 2 minutes.
+    timeout: 30s
+
+  push:
+    # The shell script, run with `/bin/sh -c`.
+    # The name of the hook script is passed as `$0`.
+    #
+    # Mutually exclusive with `argv`.
+    script: |
+      scp {{ .Cert.Path | shq }} {{ .Cert.KeyPath | shq }} "$LEGO_HOOK_VAR_HOST:/etc/ssl/"
 ```

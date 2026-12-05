@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/go-acme/lego/v5/certcrypto"
+	"github.com/go-acme/lego/v5/cmd/internal/hook/tmpl"
 	"github.com/go-acme/lego/v5/log"
 )
 
@@ -21,6 +23,7 @@ func Validate(cfg *Configuration) error {
 	validators := []func(*Configuration) error{
 		validateLog,
 		validateChallenges,
+		validateHookScripts,
 		validateCertificates,
 		validateServers,
 		validateAccounts,
@@ -61,6 +64,11 @@ func validateCertificates(cfg *Configuration) error {
 			return fmt.Errorf("certificate '%s': challenge: %w", name, err)
 		}
 
+		err = validateCertificateHooks(cfg.HookScripts, cert.Hooks)
+		if err != nil {
+			return fmt.Errorf("certificate '%s': hooks: %w", name, err)
+		}
+
 		if cert.PFX != nil && !certcrypto.IsPKCS12Supported(cert.PFX.Format) {
 			return fmt.Errorf("certificate '%s': invalid PFX format: %s", name, cert.PFX.Format)
 		}
@@ -91,6 +99,154 @@ func validateCertificate(cert *Certificate) error {
 	}
 
 	return nil
+}
+
+func validateCertificateHooks(scripts map[string]*HookScript, hooks *CertificateHooks) error {
+	if hooks == nil {
+		return nil
+	}
+
+	err := validateHookVars(hooks.Vars)
+	if err != nil {
+		return err
+	}
+
+	stages := []struct {
+		name string
+		refs []*HookScriptRef
+	}{
+		{name: "pre", refs: hooks.Pre},
+		{name: "deploy", refs: hooks.Deploy},
+		{name: "post", refs: hooks.Post},
+	}
+
+	for _, stage := range stages {
+		for _, ref := range stage.refs {
+			err := validateHookScriptRef(scripts, hooks.Vars, ref)
+			if err != nil {
+				return fmt.Errorf("%s: %w", stage.name, err)
+			}
+		}
+	}
+
+	return nil
+}
+
+func validateHookScriptRef(scripts map[string]*HookScript, certVars map[string]string, ref *HookScriptRef) error {
+	if ref == nil || ref.Name == "" {
+		return errors.New("a hook script name is required")
+	}
+
+	err := existInMap(scripts, ref.Name)
+	if err != nil {
+		return fmt.Errorf("hook script %w", err)
+	}
+
+	vars := make(map[string]string)
+	maps.Copy(vars, certVars)
+	maps.Copy(vars, ref.Vars)
+
+	err = validateHookVars(vars)
+	if err != nil {
+		return fmt.Errorf("hook script '%s': %w", ref.Name, err)
+	}
+
+	return nil
+}
+
+// validateHookVars checks that the variables can be passed as environment variables.
+func validateHookVars(vars map[string]string) error {
+	envNames := make(map[string]string)
+
+	for _, key := range slices.Sorted(maps.Keys(vars)) {
+		if !isValidVarName(key) {
+			return fmt.Errorf("invalid variable name '%s'", key)
+		}
+
+		envName := strings.ToUpper(key)
+
+		if other, ok := envNames[envName]; ok {
+			return fmt.Errorf("the variables '%s' and '%s' have the same environment variable name", other, key)
+		}
+
+		envNames[envName] = key
+	}
+
+	return nil
+}
+
+func isValidVarName(name string) bool {
+	if name == "" {
+		return false
+	}
+
+	for i, r := range name {
+		switch {
+		case r == '_', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+		case i > 0 && r >= '0' && r <= '9':
+		default:
+			return false
+		}
+	}
+
+	return true
+}
+
+func validateHookScripts(cfg *Configuration) error {
+	for name, script := range cfg.HookScripts {
+		if strings.TrimSpace(name) == "" {
+			return errors.New("the hook script name cannot be empty")
+		}
+
+		err := validateHookScript(name, script)
+		if err != nil {
+			return fmt.Errorf("hook script '%s': %w", name, err)
+		}
+
+		if !isHookScriptUsed(cfg, name) {
+			log.Warn("Hook script unused.", slog.String("hookScript", name))
+		}
+	}
+
+	return nil
+}
+
+func validateHookScript(name string, script *HookScript) error {
+	if (len(script.Argv) > 0) == (script.Script != "") {
+		return errors.New("exactly one of 'argv' or 'script' must be defined")
+	}
+
+	for i, arg := range script.Argv {
+		_, err := tmpl.Parse(name, arg)
+		if err != nil {
+			return fmt.Errorf("argv[%d]: %w", i, err)
+		}
+	}
+
+	if script.Script != "" {
+		_, err := tmpl.Parse(name, script.Script)
+		if err != nil {
+			return fmt.Errorf("script: %w", err)
+		}
+	}
+
+	return nil
+}
+
+func isHookScriptUsed(cfg *Configuration, name string) bool {
+	for _, cert := range cfg.Certificates {
+		if cert.Hooks == nil {
+			continue
+		}
+
+		refs := slices.Concat(cert.Hooks.Pre, cert.Hooks.Deploy, cert.Hooks.Post)
+
+		if slices.ContainsFunc(refs, func(ref *HookScriptRef) bool { return ref != nil && ref.Name == name }) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func validateChallenges(cfg *Configuration) error {

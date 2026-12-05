@@ -65,7 +65,7 @@ func process(ctx context.Context, cfg *configuration.Configuration) error {
 		)
 
 		for _, chlgNode := range accountNode.Children {
-			err := processChallenges(ctx, lazyClient, chlgNode, store, hm, networkStack)
+			err := processChallenges(ctx, lazyClient, chlgNode, store, hm, cfg.HookScripts, networkStack)
 			if err != nil {
 				return err
 			}
@@ -75,7 +75,7 @@ func process(ctx context.Context, cfg *configuration.Configuration) error {
 	return nil
 }
 
-func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *configuration.ChallengeNode, store *storage.Storage, hm *hook.Manager, networkStack challenge.NetworkStack) error {
+func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *configuration.ChallengeNode, store *storage.Storage, hm *hook.Manager, hookScripts map[string]*configuration.HookScript, networkStack challenge.NetworkStack) error {
 	if chlgNode.DNS != nil {
 		cleanUp, err := dotenv.Load(chlgNode.DNS.EnvFile)
 
@@ -104,8 +104,8 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 
 	for _, cert := range chlgNode.Certificates {
 		// Clone the hook manager for each certificate because:
-		// each certificate is different, so the metadata is different, except for the account information.
-		hookManager := hm.Clone()
+		// each certificate is different, so the metadata and the hooks are different, except for the account information and the global hooks.
+		hookManager := hm.Clone(withCertificateHooks(hookScripts, cert.Hooks))
 
 		resource, err := store.Certificate.ReadResource(cert.ID)
 		if err != nil {
@@ -221,4 +221,36 @@ func addHook(h *configuration.Hook, optFn func(cmd string, timeout time.Duration
 	}
 
 	return optFn(h.Cmd, h.Timeout)
+}
+
+func withCertificateHooks(scripts map[string]*configuration.HookScript, hooks *configuration.CertificateHooks) hook.Option {
+	if hooks == nil {
+		return hook.Noop
+	}
+
+	return func(m *hook.Manager) {
+		hook.WithVars(hooks.Vars)(m)
+		hook.WithPreActions(toHookActions(scripts, hooks.Pre)...)(m)
+		hook.WithDeployActions(toHookActions(scripts, hooks.Deploy)...)(m)
+		hook.WithPostActions(toHookActions(scripts, hooks.Post)...)(m)
+	}
+}
+
+func toHookActions(scripts map[string]*configuration.HookScript, refs []*configuration.HookScriptRef) []*hook.Action {
+	actions := make([]*hook.Action, 0, len(refs))
+
+	for _, ref := range refs {
+		script := scripts[ref.Name]
+
+		actions = append(actions, &hook.Action{
+			Name:      script.ID,
+			Argv:      script.Argv,
+			Script:    script.Script,
+			Templated: true,
+			Vars:      ref.Vars,
+			Timeout:   script.Timeout,
+		})
+	}
+
+	return actions
 }

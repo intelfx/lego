@@ -1,0 +1,79 @@
+package root
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-acme/lego/v5/certificate"
+	"github.com/go-acme/lego/v5/cmd/internal/configuration"
+	"github.com/go-acme/lego/v5/cmd/internal/hook"
+	"github.com/go-acme/lego/v5/cmd/internal/hook/tmpl"
+	"github.com/go-acme/lego/v5/cmd/internal/storage"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func Test_withCertificateHooks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("skipping test on Windows")
+	}
+
+	dir := t.TempDir()
+
+	output := filepath.Join(dir, "output")
+
+	globalHook := filepath.Join(dir, "global.sh")
+
+	err := os.WriteFile(globalHook, []byte("#!/bin/sh\necho \"global $LEGO_HOOK_VAR_UNIT\" >> \"$1\"\n"), 0o700)
+	require.NoError(t, err)
+
+	scripts := map[string]*configuration.HookScript{
+		"argv": {
+			ID:      "argv",
+			Argv:    []string{"/bin/sh", "-c", `echo "argv $1" >> "$0"`, output, "{{ .Vars.host }}"},
+			Timeout: time.Second,
+		},
+		"script": {
+			ID:      "script",
+			Script:  `echo "script {{ .Vars.host }} $LEGO_HOOK_VAR_UNIT {{ .Cert.Name }}" >> ` + tmpl.ShellQuote(output),
+			Timeout: time.Second,
+		},
+	}
+
+	hooks := &configuration.CertificateHooks{
+		Deploy: []*configuration.HookScriptRef{
+			{Name: "argv"},
+			{Name: "script", Vars: map[string]string{"host": "b"}},
+		},
+		Vars: map[string]string{"host": "a", "unit": "nginx"},
+	}
+
+	hm := hook.NewManager(storage.NewCertificatesStorage(dir),
+		withHooks(&configuration.Hooks{
+			Deploy: &configuration.Hook{Cmd: globalHook + " " + output, Timeout: time.Second},
+		}),
+	)
+
+	err = hm.Clone(withCertificateHooks(scripts, hooks)).Deploy(t.Context(), &certificate.Resource{ID: "foo"}, &storage.SaveOptions{})
+	require.NoError(t, err)
+
+	// The certificate hooks are not added to the original manager.
+	err = hm.Deploy(t.Context(), &certificate.Resource{ID: "bar"}, &storage.SaveOptions{})
+	require.NoError(t, err)
+
+	data, err := os.ReadFile(output)
+	require.NoError(t, err)
+
+	expected := []string{
+		"global nginx",
+		"argv a",
+		"script b nginx foo",
+		"global ",
+	}
+
+	assert.Equal(t, expected, strings.Split(strings.TrimSuffix(string(data), "\n"), "\n"))
+}

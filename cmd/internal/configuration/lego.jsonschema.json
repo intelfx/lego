@@ -236,6 +236,9 @@
         },
         "pfx": {
           "$ref": "#/definitions/pfxSettings"
+        },
+        "hooks": {
+          "$ref": "#/definitions/certificateHooksSettings"
         }
       }
     },
@@ -308,6 +311,79 @@
         }
       }
     },
+    "hookScriptSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "script": {
+          "type": "string"
+        },
+        "timeout": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        { "required": ["argv"] },
+        { "required": ["script"] }
+      ]
+    },
+    "certificateHooksSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pre": {
+          "$ref": "#/definitions/hookScriptRefs"
+        },
+        "deploy": {
+          "$ref": "#/definitions/hookScriptRefs"
+        },
+        "post": {
+          "$ref": "#/definitions/hookScriptRefs"
+        },
+        "vars": {
+          "$ref": "#/definitions/hookVars"
+        }
+      }
+    },
+    "hookScriptRefs": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "vars": {
+                "$ref": "#/definitions/hookVars"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "hookVars": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z_][A-Za-z0-9_]*$": {
+          "type": ["string", "number", "boolean"]
+        }
+      }
+    },
     "logSettings": {
       "type": "object",
       "additionalProperties": false,
@@ -374,6 +450,15 @@
     },
     "hooks": {
       "$ref": "#/definitions/hooksSettings"
+    },
+    "hookScripts": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^.+$": {
+          "$ref": "#/definitions/hookScriptSettings"
+        }
+      }
     },
     "log": {
       "$ref": "#/definitions/logSettings"

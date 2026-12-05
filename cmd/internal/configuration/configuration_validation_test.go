@@ -336,3 +336,152 @@ func Test_validateAccounts(t *testing.T) {
 		})
 	}
 }
+
+func Test_validateHookScripts(t *testing.T) {
+	testCases := []struct {
+		desc     string
+		scripts  map[string]*HookScript
+		expected string
+	}{
+		{
+			desc: "valid",
+			scripts: map[string]*HookScript{
+				"a": {Argv: []string{"echo", "{{ .Cert.Name }}"}},
+				"b": {Script: "echo {{ .Vars.foo | shq }}"},
+			},
+		},
+		{
+			desc: "empty name",
+			scripts: map[string]*HookScript{
+				" ": {Script: "echo"},
+			},
+			expected: "the hook script name cannot be empty",
+		},
+		{
+			desc: "neither argv nor script",
+			scripts: map[string]*HookScript{
+				"a": {},
+			},
+			expected: "hook script 'a': exactly one of 'argv' or 'script' must be defined",
+		},
+		{
+			desc: "argv and script",
+			scripts: map[string]*HookScript{
+				"a": {Argv: []string{"echo"}, Script: "echo"},
+			},
+			expected: "hook script 'a': exactly one of 'argv' or 'script' must be defined",
+		},
+		{
+			desc: "invalid argv template",
+			scripts: map[string]*HookScript{
+				"a": {Argv: []string{"echo", "{{ .Cert.Name"}},
+			},
+			expected: "hook script 'a': argv[1]: template: a:1: unclosed action",
+		},
+		{
+			desc: "invalid script template",
+			scripts: map[string]*HookScript{
+				"a": {Script: "echo {{ unknown }}"},
+			},
+			expected: `hook script 'a': script: template: a:1: function "unknown" not defined`,
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.desc, func(t *testing.T) {
+			t.Parallel()
+
+			err := validateHookScripts(&Configuration{HookScripts: test.scripts})
+			if test.expected == "" {
+				require.NoError(t, err)
+
+				return
+			}
+
+			require.EqualError(t, err, test.expected)
+		})
+	}
+}
+
+func Test_validateCertificateHooks(t *testing.T) {
+	scripts := map[string]*HookScript{
+		"a": {Script: "echo"},
+	}
+
+	testCases := []struct {
+		desc     string
+		hooks    *CertificateHooks
+		expected string
+	}{
+		{
+			desc: "no hooks",
+		},
+		{
+			desc: "valid",
+			hooks: &CertificateHooks{
+				Pre:    []*HookScriptRef{{Name: "a"}},
+				Deploy: []*HookScriptRef{{Name: "a", Vars: map[string]string{"foo": "a"}}, {Name: "a", Vars: map[string]string{"foo": "b"}}},
+				Post:   []*HookScriptRef{{Name: "a"}},
+				Vars:   map[string]string{"foo": "c", "_Bar_2": "d"},
+			},
+		},
+		{
+			desc: "unknown hook script",
+			hooks: &CertificateHooks{
+				Deploy: []*HookScriptRef{{Name: "b"}},
+			},
+			expected: "deploy: hook script 'b' not found",
+		},
+		{
+			desc: "empty reference",
+			hooks: &CertificateHooks{
+				Post: []*HookScriptRef{nil},
+			},
+			expected: "post: a hook script name is required",
+		},
+		{
+			desc: "invalid variable name",
+			hooks: &CertificateHooks{
+				Vars: map[string]string{"foo-bar": "a"},
+			},
+			expected: "invalid variable name 'foo-bar'",
+		},
+		{
+			desc: "variable name starting with a digit",
+			hooks: &CertificateHooks{
+				Pre: []*HookScriptRef{{Name: "a", Vars: map[string]string{"1foo": "a"}}},
+			},
+			expected: "pre: hook script 'a': invalid variable name '1foo'",
+		},
+		{
+			desc: "variable names with the same environment variable name",
+			hooks: &CertificateHooks{
+				Vars: map[string]string{"foo": "a", "FOO": "b"},
+			},
+			expected: "the variables 'FOO' and 'foo' have the same environment variable name",
+		},
+		{
+			desc: "certificate and reference variable names with the same environment variable name",
+			hooks: &CertificateHooks{
+				Deploy: []*HookScriptRef{{Name: "a", Vars: map[string]string{"Foo": "b"}}},
+				Vars:   map[string]string{"foo": "a"},
+			},
+			expected: "deploy: hook script 'a': the variables 'Foo' and 'foo' have the same environment variable name",
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.desc, func(t *testing.T) {
+			t.Parallel()
+
+			err := validateCertificateHooks(scripts, test.hooks)
+			if test.expected == "" {
+				require.NoError(t, err)
+
+				return
+			}
+
+			require.EqualError(t, err, test.expected)
+		})
+	}
+}
