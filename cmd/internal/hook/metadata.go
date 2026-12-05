@@ -1,6 +1,8 @@
 package hook
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/go-acme/lego/v5/certcrypto"
@@ -29,6 +31,10 @@ const (
 	EnvCertPEMPath       = envPrefix + "CERT_PEM_PATH"
 	EnvCertPFXPath       = envPrefix + "CERT_PFX_PATH"
 )
+
+// EnvVarPrefix is the prefix of the environment variables containing the hook variables.
+// The variable keys are converted to uppercase.
+const EnvVarPrefix = envPrefix + "VAR_"
 
 // Metadata contains the information passed to the hooks.
 type Metadata struct {
@@ -113,6 +119,16 @@ func (m *Metadata) env() []string {
 		if kv[1] != "" {
 			envs = append(envs, kv[0]+"="+kv[1])
 		}
+	}
+
+	return envs
+}
+
+func varsToEnv(vars map[string]string) []string {
+	var envs []string
+
+	for _, k := range slices.Sorted(maps.Keys(vars)) {
+		envs = append(envs, EnvVarPrefix+strings.ToUpper(k)+"="+vars[k])
 	}
 
 	return envs
