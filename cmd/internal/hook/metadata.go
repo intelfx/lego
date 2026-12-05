@@ -30,46 +30,138 @@ const (
 	EnvCertPFXPath       = envPrefix + "CERT_PFX_PATH"
 )
 
-func addAccountMetadata(meta map[string]string, account *storage.Account) {
-	meta[EnvAccountID] = account.GetID()
-	meta[EnvAccountEmail] = account.GetEmail()
-	meta[EnvAccountServer] = account.Server
+// Metadata contains the information passed to the hooks.
+type Metadata struct {
+	Account *AccountMetadata
+	Cert    *CertificateMetadata
 }
 
-func addCertificatePathsMetadata(meta map[string]string, certRes *certificate.Resource, certsStorage *storage.CertificatesStorage, options *storage.SaveOptions) {
-	meta[EnvCertPath] = certsStorage.GetFileName(certRes.ID, storage.ExtCert)
-	meta[EnvCertKeyPath] = certsStorage.GetFileName(certRes.ID, storage.ExtKey)
-
-	if certRes.IssuerCertificate != nil {
-		meta[EnvIssuerCertKeyPath] = certsStorage.GetFileName(certRes.ID, storage.ExtIssuer)
-	}
-
-	if options.PEM {
-		meta[EnvCertPEMPath] = certsStorage.GetFileName(certRes.ID, storage.ExtPEM)
-	}
-
-	if options.PFX {
-		meta[EnvCertPFXPath] = certsStorage.GetFileName(certRes.ID, storage.ExtPFX)
-	}
+// AccountMetadata contains the information related to the account.
+type AccountMetadata struct {
+	ID     string
+	Email  string
+	Server string
 }
 
-func addCertificateMetadata(meta map[string]string, certID string, domains []string, keyType certcrypto.KeyType) {
-	if certID != "" {
-		meta[EnvCertName] = certID
-		meta[EnvCertNameSanitized] = storage.SanitizedName(certID)
-	}
+// CertificateMetadata contains the information related to the certificate.
+type CertificateMetadata struct {
+	Name          string
+	NameSanitized string
+	KeyType       string
+	Domains       []string
 
-	meta[EnvCertKeyType] = string(keyType)
-
-	meta[EnvCertDomains] = strings.Join(domains, ",")
+	// The paths are only known after the certificate is saved.
+	Path       string
+	KeyPath    string
+	IssuerPath string
+	PEMPath    string
+	PFXPath    string
 }
 
-func metaToEnv(meta map[string]string) []string {
+func (m *Metadata) clone() Metadata {
+	var c Metadata
+
+	if m.Account != nil {
+		account := *m.Account
+		c.Account = &account
+	}
+
+	if m.Cert != nil {
+		cert := *m.Cert
+		c.Cert = &cert
+	}
+
+	return c
+}
+
+func (m *Metadata) env() []string {
 	var envs []string
 
-	for k, v := range meta {
-		envs = append(envs, k+"="+v)
+	if m.Account != nil {
+		envs = append(envs,
+			EnvAccountID+"="+m.Account.ID,
+			EnvAccountEmail+"="+m.Account.Email,
+			EnvAccountServer+"="+m.Account.Server,
+		)
+	}
+
+	if m.Cert == nil {
+		return envs
+	}
+
+	if m.Cert.Name != "" {
+		envs = append(envs,
+			EnvCertName+"="+m.Cert.Name,
+			EnvCertNameSanitized+"="+m.Cert.NameSanitized,
+		)
+	}
+
+	envs = append(envs,
+		EnvCertKeyType+"="+m.Cert.KeyType,
+		EnvCertDomains+"="+strings.Join(m.Cert.Domains, ","),
+	)
+
+	paths := [][2]string{
+		{EnvCertPath, m.Cert.Path},
+		{EnvCertKeyPath, m.Cert.KeyPath},
+		{EnvIssuerCertKeyPath, m.Cert.IssuerPath},
+		{EnvCertPEMPath, m.Cert.PEMPath},
+		{EnvCertPFXPath, m.Cert.PFXPath},
+	}
+
+	for _, kv := range paths {
+		if kv[1] != "" {
+			envs = append(envs, kv[0]+"="+kv[1])
+		}
 	}
 
 	return envs
+}
+
+func addAccountMetadata(meta *Metadata, account *storage.Account) {
+	meta.Account = &AccountMetadata{
+		ID:     account.GetID(),
+		Email:  account.GetEmail(),
+		Server: account.Server,
+	}
+}
+
+func addCertificatePathsMetadata(meta *Metadata, certRes *certificate.Resource, certsStorage *storage.CertificatesStorage, options *storage.SaveOptions) {
+	cert := meta.cert()
+
+	cert.Path = certsStorage.GetFileName(certRes.ID, storage.ExtCert)
+	cert.KeyPath = certsStorage.GetFileName(certRes.ID, storage.ExtKey)
+
+	if certRes.IssuerCertificate != nil {
+		cert.IssuerPath = certsStorage.GetFileName(certRes.ID, storage.ExtIssuer)
+	}
+
+	if options.PEM {
+		cert.PEMPath = certsStorage.GetFileName(certRes.ID, storage.ExtPEM)
+	}
+
+	if options.PFX {
+		cert.PFXPath = certsStorage.GetFileName(certRes.ID, storage.ExtPFX)
+	}
+}
+
+func addCertificateMetadata(meta *Metadata, certID string, domains []string, keyType certcrypto.KeyType) {
+	cert := meta.cert()
+
+	if certID != "" {
+		cert.Name = certID
+		cert.NameSanitized = storage.SanitizedName(certID)
+	}
+
+	cert.KeyType = string(keyType)
+
+	cert.Domains = domains
+}
+
+func (m *Metadata) cert() *CertificateMetadata {
+	if m.Cert == nil {
+		m.Cert = &CertificateMetadata{}
+	}
+
+	return m.Cert
 }

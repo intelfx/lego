@@ -3,7 +3,6 @@ package hook
 import (
 	"context"
 	"fmt"
-	"maps"
 	"time"
 
 	"github.com/go-acme/lego/v5/certcrypto"
@@ -23,7 +22,7 @@ type Action struct {
 type Manager struct {
 	certsStorage *storage.CertificatesStorage
 
-	metadata map[string]string
+	metadata Metadata
 
 	pre    *Action
 	deploy *Action
@@ -34,7 +33,6 @@ type Manager struct {
 func NewManager(certsStorage *storage.CertificatesStorage, options ...Option) *Manager {
 	m := &Manager{
 		certsStorage: certsStorage,
-		metadata:     make(map[string]string),
 	}
 
 	for _, option := range options {
@@ -49,7 +47,7 @@ func NewManager(certsStorage *storage.CertificatesStorage, options ...Option) *M
 func (h *Manager) Clone() *Manager {
 	return &Manager{
 		certsStorage: h.certsStorage,
-		metadata:     maps.Clone(h.metadata),
+		metadata:     h.metadata.clone(),
 		pre:          h.pre,
 		deploy:       h.deploy,
 		post:         h.post,
@@ -90,10 +88,10 @@ func (h *Manager) Deploy(ctx context.Context, certRes *certificate.Resource, opt
 		return nil
 	}
 
-	addCertificateMetadata(h.metadata, certRes.ID, certRes.Domains, certRes.KeyType)
-	addCertificatePathsMetadata(h.metadata, certRes, h.certsStorage, options)
+	addCertificateMetadata(&h.metadata, certRes.ID, certRes.Domains, certRes.KeyType)
+	addCertificatePathsMetadata(&h.metadata, certRes, h.certsStorage, options)
 
-	err := Launch(ctx, h.deploy.Cmd, h.deploy.Args, h.deploy.Timeout, h.metadata)
+	err := Launch(ctx, h.deploy.Cmd, h.deploy.Args, h.deploy.Timeout, h.metadata.env())
 	if err != nil {
 		log.Error("Deploy hook.", log.ErrorAttr(err))
 
@@ -110,7 +108,7 @@ func (h *Manager) Post(ctx context.Context) error {
 		return nil
 	}
 
-	err := Launch(ctx, h.post.Cmd, h.post.Args, h.post.Timeout, h.metadata)
+	err := Launch(ctx, h.post.Cmd, h.post.Args, h.post.Timeout, h.metadata.env())
 	if err != nil {
 		log.Error("Post hook.", log.ErrorAttr(err))
 
@@ -121,9 +119,9 @@ func (h *Manager) Post(ctx context.Context) error {
 }
 
 func (h *Manager) preLaunch(ctx context.Context, certID string, domains []string, keyType certcrypto.KeyType) error {
-	addCertificateMetadata(h.metadata, certID, domains, keyType)
+	addCertificateMetadata(&h.metadata, certID, domains, keyType)
 
-	err := Launch(ctx, h.pre.Cmd, h.pre.Args, h.pre.Timeout, h.metadata)
+	err := Launch(ctx, h.pre.Cmd, h.pre.Args, h.pre.Timeout, h.metadata.env())
 	if err != nil {
 		log.Error("Pre hook.", log.ErrorAttr(err))
 

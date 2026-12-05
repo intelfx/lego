@@ -11,7 +11,7 @@ import (
 )
 
 // Launch executes a command.
-func Launch(ctx context.Context, command string, args []string, timeout time.Duration, meta map[string]string) error {
+func Launch(ctx context.Context, command string, args []string, timeout time.Duration, env []string) error {
 	if command == "" {
 		return nil
 	}
@@ -21,7 +21,7 @@ func Launch(ctx context.Context, command string, args []string, timeout time.Dur
 
 	cmd := exec.CommandContext(ctxCmd, command, args...)
 
-	cmd.Env = append(os.Environ(), metaToEnv(meta)...)
+	cmd.Env = append(os.Environ(), env...)
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

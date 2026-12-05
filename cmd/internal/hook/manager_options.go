@@ -63,6 +63,6 @@ func WithAccountMetadata(account *storage.Account) Option {
 			return
 		}
 
-		addAccountMetadata(m.metadata, account)
+		addAccountMetadata(&m.metadata, account)
 	}
 }
