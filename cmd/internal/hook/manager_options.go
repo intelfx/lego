@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"strings"
 	"time"
 
 	"github.com/go-acme/lego/v5/cmd/internal/storage"
@@ -11,45 +12,24 @@ type Option func(m *Manager)
 // Noop is a no-op option.
 func Noop(m *Manager) {}
 
-// WithPre sets the pre-hook.
+// WithPre adds a pre-hook.
 func WithPre(cmd string, timeout time.Duration) Option {
 	return func(m *Manager) {
-		if cmd == "" {
-			return
-		}
-
-		m.pre = &Action{
-			Cmd:     cmd,
-			Timeout: timeout,
-		}
+		m.pre = appendCommand(m.pre, cmd, timeout)
 	}
 }
 
-// WithDeploy sets the deploy-hook.
+// WithDeploy adds a deploy-hook.
 func WithDeploy(cmd string, timeout time.Duration) Option {
 	return func(m *Manager) {
-		if cmd == "" {
-			return
-		}
-
-		m.deploy = &Action{
-			Cmd:     cmd,
-			Timeout: timeout,
-		}
+		m.deploy = appendCommand(m.deploy, cmd, timeout)
 	}
 }
 
-// WithPost sets the post-hook.
+// WithPost adds a post-hook.
 func WithPost(cmd string, timeout time.Duration) Option {
 	return func(m *Manager) {
-		if cmd == "" {
-			return
-		}
-
-		m.post = &Action{
-			Cmd:     cmd,
-			Timeout: timeout,
-		}
+		m.post = appendCommand(m.post, cmd, timeout)
 	}
 }
 
@@ -62,4 +42,17 @@ func WithAccountMetadata(account *storage.Account) Option {
 
 		addAccountMetadata(&m.metadata, account)
 	}
+}
+
+// appendCommand appends a command (arguments separated by whitespace) to the actions.
+func appendCommand(actions []*Action, cmd string, timeout time.Duration) []*Action {
+	argv := strings.Fields(cmd)
+	if len(argv) == 0 {
+		return actions
+	}
+
+	return append(actions, &Action{
+		Argv:    argv,
+		Timeout: timeout,
+	})
 }

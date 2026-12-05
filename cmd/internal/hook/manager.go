@@ -2,7 +2,9 @@ package hook
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/go-acme/lego/v5/certcrypto"
@@ -13,7 +15,7 @@ import (
 
 // Action represents a hook action.
 type Action struct {
-	Cmd     string
+	Argv    []string
 	Timeout time.Duration
 }
 
@@ -23,9 +25,9 @@ type Manager struct {
 
 	metadata Metadata
 
-	pre    *Action
-	deploy *Action
-	post   *Action
+	pre    []*Action
+	deploy []*Action
+	post   []*Action
 }
 
 // NewManager creates a new hook Manager.
@@ -47,15 +49,16 @@ func (h *Manager) Clone() *Manager {
 	return &Manager{
 		certsStorage: h.certsStorage,
 		metadata:     h.metadata.clone(),
-		pre:          h.pre,
-		deploy:       h.deploy,
-		post:         h.post,
+		pre:          slices.Clone(h.pre),
+		deploy:       slices.Clone(h.deploy),
+		post:         slices.Clone(h.post),
 	}
 }
 
-// PreForDomains runs the pre-hook if defined.
+// PreForDomains runs the pre-hooks if defined.
+// The hooks are run in order, and the first failure stops the remaining hooks.
 func (h *Manager) PreForDomains(ctx context.Context, certID string, request certificate.ObtainRequest) error {
-	if h.pre == nil || h.pre.Cmd == "" {
+	if len(h.pre) == 0 {
 		return nil
 	}
 
@@ -67,9 +70,10 @@ func (h *Manager) PreForDomains(ctx context.Context, certID string, request cert
 	return h.preLaunch(ctx, certID, request.Domains, keyType)
 }
 
-// PreForCSR runs the pre-hook if defined.
+// PreForCSR runs the pre-hooks if defined.
+// The hooks are run in order, and the first failure stops the remaining hooks.
 func (h *Manager) PreForCSR(ctx context.Context, certID string, request certificate.ObtainForCSRRequest) error {
-	if h.pre == nil || h.pre.Cmd == "" {
+	if len(h.pre) == 0 {
 		return nil
 	}
 
@@ -81,16 +85,17 @@ func (h *Manager) PreForCSR(ctx context.Context, certID string, request certific
 	return h.preLaunch(ctx, certID, certcrypto.ExtractDomainsCSR(request.CSR), keyType)
 }
 
-// Deploy runs the deploy-hook if defined.
+// Deploy runs the deploy-hooks if defined.
+// The hooks are run in order, and the first failure stops the remaining hooks.
 func (h *Manager) Deploy(ctx context.Context, certRes *certificate.Resource, options *storage.SaveOptions) error {
-	if h.deploy == nil || h.deploy.Cmd == "" {
+	if len(h.deploy) == 0 {
 		return nil
 	}
 
 	addCertificateMetadata(&h.metadata, certRes.ID, certRes.Domains, certRes.KeyType)
 	addCertificatePathsMetadata(&h.metadata, certRes, h.certsStorage, options)
 
-	err := Launch(ctx, h.deploy.Cmd, h.deploy.Timeout, h.metadata.env())
+	err := h.launchAll(ctx, h.deploy)
 	if err != nil {
 		log.Error("Deploy hook.", log.ErrorAttr(err))
 
@@ -100,18 +105,23 @@ func (h *Manager) Deploy(ctx context.Context, certRes *certificate.Resource, opt
 	return nil
 }
 
-// Post runs the post-hook if defined.
-// This must be called inside a defer statement to ensure the hook is always run.
+// Post runs the post-hooks if defined.
+// All the hooks are run, even if some of them fail.
+// This must be called inside a defer statement to ensure the hooks are always run.
 func (h *Manager) Post(ctx context.Context) error {
-	if h.post == nil || h.post.Cmd == "" {
-		return nil
+	var errs []error
+
+	for _, action := range h.post {
+		err := h.launch(ctx, action)
+		if err != nil {
+			log.Error("Post hook.", log.ErrorAttr(err))
+
+			errs = append(errs, err)
+		}
 	}
 
-	err := Launch(ctx, h.post.Cmd, h.post.Timeout, h.metadata.env())
-	if err != nil {
-		log.Error("Post hook.", log.ErrorAttr(err))
-
-		return fmt.Errorf("post hook: %w", err)
+	if len(errs) > 0 {
+		return fmt.Errorf("post hook: %w", errors.Join(errs...))
 	}
 
 	return nil
@@ -120,7 +130,7 @@ func (h *Manager) Post(ctx context.Context) error {
 func (h *Manager) preLaunch(ctx context.Context, certID string, domains []string, keyType certcrypto.KeyType) error {
 	addCertificateMetadata(&h.metadata, certID, domains, keyType)
 
-	err := Launch(ctx, h.pre.Cmd, h.pre.Timeout, h.metadata.env())
+	err := h.launchAll(ctx, h.pre)
 	if err != nil {
 		log.Error("Pre hook.", log.ErrorAttr(err))
 
@@ -128,4 +138,20 @@ func (h *Manager) preLaunch(ctx context.Context, certID string, domains []string
 	}
 
 	return nil
+}
+
+// launchAll runs the actions in order, and stops at the first failure.
+func (h *Manager) launchAll(ctx context.Context, actions []*Action) error {
+	for _, action := range actions {
+		err := h.launch(ctx, action)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (h *Manager) launch(ctx context.Context, action *Action) error {
+	return Launch(ctx, action.Argv, action.Timeout, h.metadata.env())
 }
