@@ -1,6 +1,7 @@
 package configuration
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -60,4 +61,24 @@ func TestChallengeHTTP_Run_file_server(t *testing.T) {
 		"--log.level", "debug",
 	)
 	require.NoError(t, err)
+}
+
+func TestChallengeHTTP_Run_hooks(t *testing.T) {
+	loader.CleanLegoFiles(t.Context())
+
+	err := load.RunLego(t.Context(),
+		"--config", filepath.Join("fixtures", "lego_http-hooks.yml"),
+		"--log.level", "debug",
+	)
+	require.NoError(t, err)
+
+	data, err := os.ReadFile(filepath.Join(".lego", "hooks.log"))
+	require.NoError(t, err)
+
+	expected := `record pre example.localhost foo
+record deploy example.localhost foo
+record post example.localhost foo
+`
+
+	require.Equal(t, expected, string(data))
 }

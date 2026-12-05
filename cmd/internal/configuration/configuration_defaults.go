@@ -23,6 +23,8 @@ const (
 	defaultTLSAddress  = ":443"
 )
 
+const defaultHookTimeout = 2 * time.Minute
+
 func ApplyDefaults(cfg *Configuration) {
 	if cfg.Storage == "" {
 		cfg.Storage = defaultLegoDirectory
@@ -49,6 +51,7 @@ func ApplyDefaults(cfg *Configuration) {
 	applyChallengesDefaults(cfg)
 	applyCertificatesDefaults(cfg)
 	applyDefaultHooks(cfg)
+	applyHookScriptsDefaults(cfg)
 }
 
 func applyServersDefaults(cfg *Configuration) {
@@ -224,6 +227,16 @@ func applyDefaultHook(h *Hook) {
 	}
 
 	if h.Timeout == 0 {
-		h.Timeout = 2 * time.Minute
+		h.Timeout = defaultHookTimeout
+	}
+}
+
+func applyHookScriptsDefaults(cfg *Configuration) {
+	for id, script := range cfg.HookScripts {
+		script.ID = id
+
+		if script.Timeout == 0 {
+			script.Timeout = defaultHookTimeout
+		}
 	}
 }
