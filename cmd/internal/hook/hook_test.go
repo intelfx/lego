@@ -9,7 +9,7 @@ import (
 )
 
 func Test_Launch(t *testing.T) {
-	err := Launch(t.Context(), "echo foo", 1*time.Second, map[string]string{})
+	err := Launch(t.Context(), "echo foo", 1*time.Second, nil)
 	require.NoError(t, err)
 }
 
@@ -54,7 +54,7 @@ func Test_Launch_errors(t *testing.T) {
 		t.Run(test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			err := Launch(t.Context(), test.hook, test.timeout, map[string]string{})
+			err := Launch(t.Context(), test.hook, test.timeout, nil)
 			require.EqualError(t, err, test.expected)
 		})
 	}
