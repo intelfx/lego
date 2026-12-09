@@ -58,7 +58,7 @@ func Test_withCertificateHooks(t *testing.T) {
 		}),
 	)
 
-	err = hm.Clone(withCertificateHooks(scripts, hooks)).Deploy(t.Context(), &certificate.Resource{ID: "foo"}, &storage.SaveOptions{})
+	err = hm.Clone(withCertificateHooks(&configuration.Certificate{ID: "foo", Hooks: hooks}, scripts, storage.NewDeferredHooksStorage(dir))).Deploy(t.Context(), &certificate.Resource{ID: "foo"}, &storage.SaveOptions{})
 	require.NoError(t, err)
 
 	// The certificate hooks are not added to the original manager.
@@ -76,4 +76,62 @@ func Test_withCertificateHooks(t *testing.T) {
 	}
 
 	assert.Equal(t, expected, strings.Split(strings.TrimSuffix(string(data), "\n"), "\n"))
+}
+
+func Test_withCertificateHooks_deferred(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("skipping test on Windows")
+	}
+
+	dir := t.TempDir()
+
+	output := filepath.Join(dir, "output")
+
+	scripts := map[string]*configuration.HookScript{
+		"inline": {
+			ID:      "inline",
+			Script:  `echo "inline {{ .Vars.label }}" >> ` + tmpl.ShellQuote(output),
+			Timeout: time.Second,
+		},
+		"deferred": {
+			ID:       "deferred",
+			Script:   `echo "deferred" >> ` + tmpl.ShellQuote(output),
+			Timeout:  time.Second,
+			Deferred: true,
+		},
+	}
+
+	cert := &configuration.Certificate{
+		ID: "foo",
+		Hooks: &configuration.CertificateHooks{
+			Deploy: []*configuration.HookScriptRef{
+				{Name: "deferred"},
+				{Name: "inline", Vars: map[string]string{"label": "a"}},
+				{Name: "deferred", Vars: map[string]string{"label": "b"}},
+				{Name: "inline", Vars: map[string]string{"label": "c"}},
+			},
+		},
+	}
+
+	deferredHooks := storage.NewDeferredHooksStorage(dir)
+
+	hm := hook.NewManager(storage.NewCertificatesStorage(dir))
+
+	err := hm.Clone(withCertificateHooks(cert, scripts, deferredHooks)).Deploy(t.Context(), &certificate.Resource{ID: "foo"}, &storage.SaveOptions{})
+	require.NoError(t, err)
+
+	data, err := os.ReadFile(output)
+	require.NoError(t, err)
+
+	assert.Equal(t, "inline a\ninline c\n", string(data))
+
+	hooks, err := deferredHooks.Take()
+	require.NoError(t, err)
+
+	expected := []*storage.DeferredHook{
+		{Certificate: "foo", Stage: "deploy", Index: 0, HookScript: "deferred"},
+		{Certificate: "foo", Stage: "deploy", Index: 2, HookScript: "deferred"},
+	}
+
+	assert.Equal(t, expected, hooks)
 }

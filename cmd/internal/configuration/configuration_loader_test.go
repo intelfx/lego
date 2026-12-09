@@ -96,8 +96,9 @@ func TestReadConfiguration_hooks(t *testing.T) {
 
 	expectedScripts := map[string]*HookScript{
 		"reload": {
-			Argv:    []string{"systemctl", "reload", "{{ .Vars.unit }}"},
-			Timeout: 30 * time.Second,
+			Argv:     []string{"systemctl", "reload", "{{ .Vars.unit }}"},
+			Timeout:  30 * time.Second,
+			Deferred: true,
 		},
 		"push": {
 			Script: "scp {{ .Cert.Path | shq }} {{ .Vars.host | shq }}:/etc/ssl/\n",

@@ -105,7 +105,7 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 	for _, cert := range chlgNode.Certificates {
 		// Clone the hook manager for each certificate because:
 		// each certificate is different, so the metadata and the hooks are different, except for the account information and the global hooks.
-		hookManager := hm.Clone(withCertificateHooks(hookScripts, cert.Hooks))
+		hookManager := hm.Clone(withCertificateHooks(cert, hookScripts, store.DeferredHooks))
 
 		resource, err := store.Certificate.ReadResource(cert.ID)
 		if err != nil {
@@ -223,7 +223,8 @@ func addHook(h *configuration.Hook, optFn func(cmd string, timeout time.Duration
 	return optFn(h.Cmd, h.Timeout)
 }
 
-func withCertificateHooks(scripts map[string]*configuration.HookScript, hooks *configuration.CertificateHooks) hook.Option {
+func withCertificateHooks(cert *configuration.Certificate, scripts map[string]*configuration.HookScript, deferredHooks *storage.DeferredHooksStorage) hook.Option {
+	hooks := cert.Hooks
 	if hooks == nil {
 		return hook.Noop
 	}
@@ -231,7 +232,7 @@ func withCertificateHooks(scripts map[string]*configuration.HookScript, hooks *c
 	return func(m *hook.Manager) {
 		hook.WithVars(hooks.Vars)(m)
 		hook.WithPreActions(toHookActions(scripts, hooks.Pre)...)(m)
-		hook.WithDeployActions(toHookActions(scripts, hooks.Deploy)...)(m)
+		hook.WithDeployActions(toDeployActions(cert.ID, scripts, hooks.Deploy, deferredHooks)...)(m)
 		hook.WithPostActions(toHookActions(scripts, hooks.Post)...)(m)
 	}
 }
@@ -240,17 +241,43 @@ func toHookActions(scripts map[string]*configuration.HookScript, refs []*configu
 	actions := make([]*hook.Action, 0, len(refs))
 
 	for _, ref := range refs {
-		script := scripts[ref.Name]
-
-		actions = append(actions, &hook.Action{
-			Name:      script.ID,
-			Argv:      script.Argv,
-			Script:    script.Script,
-			Templated: true,
-			Vars:      ref.Vars,
-			Timeout:   script.Timeout,
-		})
+		actions = append(actions, newHookAction(scripts[ref.Name], ref))
 	}
 
 	return actions
+}
+
+// toDeployActions returns the deploy actions, where the deferred hook scripts are recorded instead of being run.
+func toDeployActions(certID string, scripts map[string]*configuration.HookScript, refs []*configuration.HookScriptRef, deferredHooks *storage.DeferredHooksStorage) []*hook.Action {
+	actions := toHookActions(scripts, refs)
+
+	for i, ref := range refs {
+		if !scripts[ref.Name].Deferred {
+			continue
+		}
+
+		deferred := &storage.DeferredHook{
+			Certificate: certID,
+			Stage:       deferredStageDeploy,
+			Index:       i,
+			HookScript:  ref.Name,
+		}
+
+		actions[i].Defer = func() error {
+			return deferredHooks.Append(deferred)
+		}
+	}
+
+	return actions
+}
+
+func newHookAction(script *configuration.HookScript, ref *configuration.HookScriptRef) *hook.Action {
+	return &hook.Action{
+		Name:      script.ID,
+		Argv:      script.Argv,
+		Script:    script.Script,
+		Templated: true,
+		Vars:      ref.Vars,
+		Timeout:   script.Timeout,
+	}
 }

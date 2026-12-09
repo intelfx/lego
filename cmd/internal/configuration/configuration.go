@@ -163,6 +163,9 @@ type HookScript struct {
 	Argv    []string      `yaml:"argv,omitempty"`
 	Script  string        `yaml:"script,omitempty"`
 	Timeout time.Duration `yaml:"timeout,omitempty"`
+
+	// Deferred hook scripts are recorded instead of being run, and are run by the "hooks run" command.
+	Deferred bool `yaml:"deferred,omitempty"`
 }
 
 // CertificateHooks are the hook scripts run for a certificate, in addition to the global hooks.

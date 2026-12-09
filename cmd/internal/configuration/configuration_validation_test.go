@@ -406,6 +406,7 @@ func Test_validateHookScripts(t *testing.T) {
 func Test_validateCertificateHooks(t *testing.T) {
 	scripts := map[string]*HookScript{
 		"a": {Script: "echo"},
+		"d": {Script: "echo", Deferred: true},
 	}
 
 	testCases := []struct {
@@ -415,6 +416,26 @@ func Test_validateCertificateHooks(t *testing.T) {
 	}{
 		{
 			desc: "no hooks",
+		},
+		{
+			desc: "deferred hook script in deploy",
+			hooks: &CertificateHooks{
+				Deploy: []*HookScriptRef{{Name: "a"}, {Name: "d"}},
+			},
+		},
+		{
+			desc: "deferred hook script in pre",
+			hooks: &CertificateHooks{
+				Pre: []*HookScriptRef{{Name: "d"}},
+			},
+			expected: "pre: hook script 'd' is deferred, which is only allowed in 'deploy'",
+		},
+		{
+			desc: "deferred hook script in post",
+			hooks: &CertificateHooks{
+				Post: []*HookScriptRef{{Name: "a"}, {Name: "d"}},
+			},
+			expected: "post: hook script 'd' is deferred, which is only allowed in 'deploy'",
 		},
 		{
 			desc: "valid",

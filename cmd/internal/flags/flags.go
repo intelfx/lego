@@ -243,6 +243,16 @@ func CreateMigrateFlags() []cli.Flag {
 	}
 }
 
+func CreateHooksRunFlags() []cli.Flag {
+	// The configuration file is required, because the current directory may be writable by a less privileged user.
+	configFlag := createConfigFlag()
+	configFlag.Required = true
+
+	return []cli.Flag{
+		configFlag,
+	}
+}
+
 func createACMEClientFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{
@@ -729,7 +739,7 @@ func createPostHookFlags() []cli.Flag {
 	}
 }
 
-func createConfigFlag() cli.Flag {
+func createConfigFlag() *cli.StringFlag {
 	return &cli.StringFlag{
 		Category: categoryConfiguration,
 		Name:     FlgConfig,
