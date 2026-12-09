@@ -5,6 +5,7 @@ type Storage struct {
 	Account       *AccountsStorage
 	Archiver      *Archiver
 	Configuration *ConfigurationStorage
+	DeferredHooks *DeferredHooksStorage
 }
 
 func New(basePath string) *Storage {
@@ -13,5 +14,6 @@ func New(basePath string) *Storage {
 		Account:       NewAccountsStorage(basePath),
 		Archiver:      NewArchiver(basePath),
 		Configuration: NewConfigurationStorage(basePath),
+		DeferredHooks: NewDeferredHooksStorage(basePath),
 	}
 }
