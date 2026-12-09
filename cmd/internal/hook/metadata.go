@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/go-acme/lego/v5/certcrypto"
-	"github.com/go-acme/lego/v5/certificate"
 	"github.com/go-acme/lego/v5/cmd/internal/storage"
 )
 
@@ -142,22 +141,22 @@ func addAccountMetadata(meta *Metadata, account *storage.Account) {
 	}
 }
 
-func addCertificatePathsMetadata(meta *Metadata, certRes *certificate.Resource, certsStorage *storage.CertificatesStorage, options *storage.SaveOptions) {
+func addCertificatePathsMetadata(meta *Metadata, certID string, issuer bool, certsStorage *storage.CertificatesStorage, options *storage.SaveOptions) {
 	cert := meta.cert()
 
-	cert.Path = certsStorage.GetFileName(certRes.ID, storage.ExtCert)
-	cert.KeyPath = certsStorage.GetFileName(certRes.ID, storage.ExtKey)
+	cert.Path = certsStorage.GetFileName(certID, storage.ExtCert)
+	cert.KeyPath = certsStorage.GetFileName(certID, storage.ExtKey)
 
-	if certRes.IssuerCertificate != nil {
-		cert.IssuerPath = certsStorage.GetFileName(certRes.ID, storage.ExtIssuer)
+	if issuer {
+		cert.IssuerPath = certsStorage.GetFileName(certID, storage.ExtIssuer)
 	}
 
 	if options.PEM {
-		cert.PEMPath = certsStorage.GetFileName(certRes.ID, storage.ExtPEM)
+		cert.PEMPath = certsStorage.GetFileName(certID, storage.ExtPEM)
 	}
 
 	if options.PFX {
-		cert.PFXPath = certsStorage.GetFileName(certRes.ID, storage.ExtPFX)
+		cert.PFXPath = certsStorage.GetFileName(certID, storage.ExtPFX)
 	}
 }
 

@@ -98,16 +98,23 @@ func (h *Manager) Deploy(ctx context.Context, certRes *certificate.Resource, opt
 	}
 
 	addCertificateMetadata(&h.metadata, certRes.ID, certRes.Domains, certRes.KeyType)
-	addCertificatePathsMetadata(&h.metadata, certRes, h.certsStorage, options)
+	addCertificatePathsMetadata(&h.metadata, certRes.ID, certRes.IssuerCertificate != nil, h.certsStorage, options)
 
-	err := h.launchAll(ctx, h.deploy)
-	if err != nil {
-		log.Error("Deploy hook.", log.ErrorAttr(err))
+	return h.deployLaunch(ctx)
+}
 
-		return fmt.Errorf("deploy hook: %w", err)
+// DeploySaved runs the deploy-hooks if defined, for a certificate that was saved by a previous run.
+// The issuer certificate path is set if the issuer certificate file exists.
+// The hooks are run in order, and the first failure stops the remaining hooks.
+func (h *Manager) DeploySaved(ctx context.Context, certID string, domains []string, keyType certcrypto.KeyType, options *storage.SaveOptions) error {
+	if len(h.deploy) == 0 {
+		return nil
 	}
 
-	return nil
+	addCertificateMetadata(&h.metadata, certID, domains, keyType)
+	addCertificatePathsMetadata(&h.metadata, certID, h.certsStorage.ExistsFile(certID, storage.ExtIssuer), h.certsStorage, options)
+
+	return h.deployLaunch(ctx)
 }
 
 // Post runs the post-hooks if defined.
@@ -140,6 +147,17 @@ func (h *Manager) preLaunch(ctx context.Context, certID string, domains []string
 		log.Error("Pre hook.", log.ErrorAttr(err))
 
 		return fmt.Errorf("pre hook: %w", err)
+	}
+
+	return nil
+}
+
+func (h *Manager) deployLaunch(ctx context.Context) error {
+	err := h.launchAll(ctx, h.deploy)
+	if err != nil {
+		log.Error("Deploy hook.", log.ErrorAttr(err))
+
+		return fmt.Errorf("deploy hook: %w", err)
 	}
 
 	return nil

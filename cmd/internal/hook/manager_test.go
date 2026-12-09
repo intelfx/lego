@@ -440,3 +440,67 @@ func Test_Manager_deferredActions(t *testing.T) {
 		})
 	}
 }
+
+func Test_Manager_DeploySaved(t *testing.T) {
+	testCases := []struct {
+		desc    string
+		issuer  bool
+		options *storage.SaveOptions
+	}{
+		{
+			desc:    "without issuer",
+			options: &storage.SaveOptions{},
+		},
+		{
+			desc:    "with issuer",
+			issuer:  true,
+			options: &storage.SaveOptions{},
+		},
+		{
+			desc:    "PEM and PFX",
+			options: &storage.SaveOptions{PEM: true, PFX: true},
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.desc, func(t *testing.T) {
+			t.Parallel()
+
+			certificatesStorage := storage.NewCertificatesStorage(t.TempDir())
+
+			// The resource passed to Deploy right after the certificate is saved.
+			resource := &certificate.Resource{
+				ID:      "a",
+				Domains: []string{"example.com"},
+				KeyType: certcrypto.EC256,
+			}
+
+			if test.issuer {
+				resource.IssuerCertificate = []byte("issuer")
+
+				err := os.MkdirAll(certificatesStorage.GetRootPath(), 0o700)
+				require.NoError(t, err)
+
+				err = os.WriteFile(certificatesStorage.GetFileName("a", storage.ExtIssuer), resource.IssuerCertificate, 0o600)
+				require.NoError(t, err)
+			}
+
+			expected := NewManager(certificatesStorage, WithDeploy("echo Deploy Hook", 1*time.Second))
+
+			err := expected.Deploy(t.Context(), resource, test.options)
+			require.NoError(t, err)
+
+			manager := NewManager(certificatesStorage, WithDeploy("echo Deploy Hook", 1*time.Second))
+
+			err = manager.DeploySaved(t.Context(), "a", []string{"example.com"}, certcrypto.EC256, test.options)
+			require.NoError(t, err)
+
+			t.Log("deploy", manager.metadata.env())
+
+			assert.Equal(t, expected.metadata.env(), manager.metadata.env())
+
+			_, ok := envMap(manager.metadata.env())[EnvIssuerCertKeyPath]
+			assert.Equal(t, test.issuer, ok)
+		})
+	}
+}
