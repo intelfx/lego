@@ -82,3 +82,40 @@ record post example.localhost foo
 
 	require.Equal(t, expected, string(data))
 }
+
+func TestChallengeHTTP_Run_deferredHooks(t *testing.T) {
+	loader.CleanLegoFiles(t.Context())
+
+	cfgPath := filepath.Join("fixtures", "lego_http-deferred-hooks.yml")
+
+	err := load.RunLego(t.Context(),
+		"--config", cfgPath,
+		"--log.level", "debug",
+	)
+	require.NoError(t, err)
+
+	data, err := os.ReadFile(filepath.Join(".lego", "hooks.log"))
+	require.NoError(t, err)
+
+	require.Equal(t, "record example.localhost foo\n", string(data))
+
+	require.FileExists(t, filepath.Join(".lego", "deferred-hooks.jsonl"))
+
+	err = load.RunLego(t.Context(),
+		"hooks", "run",
+		"--config", cfgPath,
+		"--log.level", "debug",
+	)
+	require.NoError(t, err)
+
+	data, err = os.ReadFile(filepath.Join(".lego", "hooks.log"))
+	require.NoError(t, err)
+
+	expected := `record example.localhost foo
+record-deferred example.localhost foo
+`
+
+	require.Equal(t, expected, string(data))
+
+	require.NoFileExists(t, filepath.Join(".lego", "deferred-hooks.jsonl"))
+}

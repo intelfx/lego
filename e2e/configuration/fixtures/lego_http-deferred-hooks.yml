@@ -1,0 +1,30 @@
+challenges:
+  mychallenge:
+    http:
+      address: ":5009"
+
+hookScripts:
+  record:
+    script: |
+      echo "$0 {{ .Cert.Name }} $LEGO_HOOK_VAR_LABEL" >> .lego/hooks.log
+  record-deferred:
+    script: |
+      test -s "$LEGO_HOOK_CERT_PATH" && echo "$0 {{ .Cert.Name }} $LEGO_HOOK_VAR_LABEL" >> .lego/hooks.log
+    deferred: true
+
+certificates:
+  'example.localhost':
+    challenge: mychallenge
+    domains:
+      - acme.localhost
+    hooks:
+      vars:
+        label: foo
+      deploy:
+        - record-deferred
+        - record
+
+accounts:
+  foo:
+    server: https://localhost:17000/dir
+    acceptsTermsOfService: true

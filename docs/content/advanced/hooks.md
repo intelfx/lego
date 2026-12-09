@@ -195,6 +195,58 @@ The value of a quoted environment variable is never interpreted by the shell,
 whereas a template field must be quoted with `shq` (the Sprig functions `quote` and `squote` are not safe for the shell).
 {{% /notice %}}
 
+### Deferred Hook Scripts
+
+A deferred hook script is not run when the certificate is obtained or renewed.
+Instead, a reference to the hook script is recorded in the file `deferred-hooks.jsonl` of the storage directory,
+and the recorded hook scripts are run later by `lego hooks run`.
+
+Therefore, lego can obtain the certificates with reduced privileges,
+and only the hook scripts that need them (e.g. to reload a service) are run with full privileges.
+
+```yaml
+hookScripts:
+  reload:
+    argv:
+      - systemctl
+      - reload
+      - '{{ .Vars.unit }}'
+    deferred: true
+```
+
+Deferred hook scripts are only allowed in the `deploy` stage.
+
+`lego hooks run` reads and removes the file, then runs the referenced hook scripts.
+For each certificate, they are run in the order of the `deploy` list, and the first failure stops the remaining ones.
+The failed hook scripts are not recorded again.
+
+Only the references are read from the file.
+The hook scripts, the variables, and the metadata (account, domains, key type, paths) are taken from the configuration file.
+A reference that does not match a deferred hook script of the certificate is reported as an error and is not run.
+The global hooks and the hook scripts that are not deferred are not run by `lego hooks run`.
+
+For example, with systemd (the `+` prefix runs the command with full privileges):
+
+```ini
+[Service]
+Type=oneshot
+User=lego
+Group=lego
+ExecStart=/usr/bin/lego --config /etc/lego/lego.yml
+ExecStart=+/usr/bin/lego hooks run --config /etc/lego/lego.yml
+```
+
+If the first command fails, systemd does not run the second one.
+In this case, the recorded references are kept, and they are run by the next `lego hooks run`.
+
+{{% notice warning %}}
+The configuration file must not be writable by the user that runs lego with reduced privileges.
+For this reason, `lego hooks run` requires `--config` (or `LEGO_CONFIG`), and does not search the configuration file in the current directory.
+
+The certificate files are written by the user that runs lego with reduced privileges.
+Therefore, the deferred hook scripts must treat these files as untrusted input: for example, they can be replaced by symbolic links.
+{{% /notice %}}
+
 ## Environment Variables
 
 Some details are passed through environment variables to help you with your hooks:

@@ -115,6 +115,7 @@ hookScripts:
       - reload
       - '{{ .Vars.unit }}'
     timeout: 30s
+    deferred: true
   push:
     script: |
       scp {{ .Cert.Path | shq }} {{ .Cert.KeyPath | shq }} {{ .Vars.host | shq }}:/etc/ssl/

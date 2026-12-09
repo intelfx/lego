@@ -591,6 +591,13 @@ hookScripts:
     # Default: 2 minutes.
     timeout: 30s
 
+    # Records the hook script instead of running it, to run it later with `lego hooks run`.
+    # Only allowed in the `deploy` stage.
+    #
+    # Optional.
+    # Default: false.
+    deferred: true
+
   push:
     # The shell script, run with `/bin/sh -c`.
     # The name of the hook script is passed as `$0`.
