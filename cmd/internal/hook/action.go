@@ -29,6 +29,9 @@ type Action struct {
 	Vars map[string]string
 
 	Timeout time.Duration
+
+	// Defer is called instead of running the action, if not nil.
+	Defer func() error
 }
 
 // templateData is the data available in the action templates.

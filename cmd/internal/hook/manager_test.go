@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -351,4 +352,91 @@ func recordingActions(output string, labels []string) []*Action {
 	}
 
 	return actions
+}
+
+func Test_Manager_deferredActions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("skipping test on Windows")
+	}
+
+	certificatesStorage := storage.NewCertificatesStorage(t.TempDir())
+
+	// A label starting with "~" is a deferred action, a label of "~!" is a deferred action that fails.
+	testCases := []struct {
+		desc             string
+		deploy           []string
+		requireDeploy    require.ErrorAssertionFunc
+		expected         []string
+		expectedDeferred []string
+	}{
+		{
+			desc:             "deferred actions are not run",
+			deploy:           []string{"deploy1", "~a", "deploy2", "~b"},
+			requireDeploy:    require.NoError,
+			expected:         []string{"deploy1", "deploy2"},
+			expectedDeferred: []string{"~a", "~b"},
+		},
+		{
+			desc:          "deferred actions are not reached after a failure",
+			deploy:        []string{"deploy1", "!", "~a"},
+			requireDeploy: require.Error,
+			expected:      []string{"deploy1"},
+		},
+		{
+			desc:             "a deferral failure stops the actions",
+			deploy:           []string{"~a", "~!", "deploy1"},
+			requireDeploy:    require.Error,
+			expected:         []string{},
+			expectedDeferred: []string{"~a"},
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.desc, func(t *testing.T) {
+			t.Parallel()
+
+			output := filepath.Join(t.TempDir(), "output")
+
+			var deferred []string
+
+			var actions []*Action
+
+			for _, label := range test.deploy {
+				if !strings.HasPrefix(label, "~") {
+					actions = append(actions, recordingActions(output, []string{label})...)
+
+					continue
+				}
+
+				actions = append(actions, &Action{
+					Name: label,
+					// The command fails if run.
+					Argv:    []string{"false"},
+					Timeout: 1 * time.Second,
+					Defer: func() error {
+						if label == "~!" {
+							return errors.New("deferral failure")
+						}
+
+						deferred = append(deferred, label)
+
+						return nil
+					},
+				})
+			}
+
+			manager := NewManager(certificatesStorage, WithDeployActions(actions...))
+
+			err := manager.Deploy(t.Context(), &certificate.Resource{ID: "a"}, &storage.SaveOptions{})
+			test.requireDeploy(t, err)
+
+			data, err := os.ReadFile(output)
+			if !errors.Is(err, os.ErrNotExist) {
+				require.NoError(t, err)
+			}
+
+			assert.Equal(t, test.expected, strings.Fields(string(data)))
+			assert.Equal(t, test.expectedDeferred, deferred)
+		})
+	}
 }

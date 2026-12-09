@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 
@@ -166,6 +167,17 @@ func (h *Manager) launch(ctx context.Context, action *Action) error {
 }
 
 func (h *Manager) launchAction(ctx context.Context, action *Action) error {
+	if action.Defer != nil {
+		var certName string
+		if h.metadata.Cert != nil {
+			certName = h.metadata.Cert.Name
+		}
+
+		log.Info("Hook deferred.", slog.String("hook", action.Name), log.CertNameAttr(certName))
+
+		return action.Defer()
+	}
+
 	vars := make(map[string]string)
 	maps.Copy(vars, h.vars)
 	maps.Copy(vars, action.Vars)
