@@ -113,11 +113,12 @@ func validateCertificateHooks(scripts map[string]*HookScript, hooks *Certificate
 	}
 
 	stages := []struct {
-		name string
-		refs []*HookScriptRef
+		name       string
+		refs       []*HookScriptRef
+		deferrable bool
 	}{
 		{name: "pre", refs: hooks.Pre},
-		{name: "deploy", refs: hooks.Deploy},
+		{name: "deploy", refs: hooks.Deploy, deferrable: true},
 		{name: "post", refs: hooks.Post},
 	}
 
@@ -126,6 +127,10 @@ func validateCertificateHooks(scripts map[string]*HookScript, hooks *Certificate
 			err := validateHookScriptRef(scripts, hooks.Vars, ref)
 			if err != nil {
 				return fmt.Errorf("%s: %w", stage.name, err)
+			}
+
+			if !stage.deferrable && scripts[ref.Name].Deferred {
+				return fmt.Errorf("%s: hook script '%s' is deferred, which is only allowed in 'deploy'", stage.name, ref.Name)
 			}
 		}
 	}
