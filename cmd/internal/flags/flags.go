@@ -254,6 +254,11 @@ func CreateHooksRunFlags() []cli.Flag {
 
 	return []cli.Flag{
 		configFlag,
+		// No environment variable: LEGO_KEEP is used by the revoke command.
+		&cli.BoolFlag{
+			Name:  FlgKeep,
+			Usage: "Keep the deferred hooks file after running the hooks (e.g. to debug the deferred hook scripts).",
+		},
 	}
 }
 

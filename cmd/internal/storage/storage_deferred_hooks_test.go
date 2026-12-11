@@ -60,6 +60,33 @@ func TestDeferredHooksStorage_Take(t *testing.T) {
 	assert.Empty(t, hooks)
 }
 
+func TestDeferredHooksStorage_Peek(t *testing.T) {
+	basePath := t.TempDir()
+
+	store := NewDeferredHooksStorage(basePath)
+
+	hooks, err := store.Peek()
+	require.NoError(t, err)
+
+	assert.Empty(t, hooks)
+
+	expected := []*DeferredHook{
+		{Certificate: "a", Stage: "deploy", Index: 1, HookScript: "reload"},
+	}
+
+	err = store.Append(expected[0])
+	require.NoError(t, err)
+
+	for range 2 {
+		hooks, err = store.Peek()
+		require.NoError(t, err)
+
+		assert.Equal(t, expected, hooks)
+
+		assert.FileExists(t, filepath.Join(basePath, deferredHooksFileName))
+	}
+}
+
 func TestDeferredHooksStorage_Take_invalidLines(t *testing.T) {
 	basePath := t.TempDir()
 

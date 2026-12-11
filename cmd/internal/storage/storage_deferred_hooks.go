@@ -78,6 +78,24 @@ func (s *DeferredHooksStorage) Take() ([]*DeferredHook, error) {
 		return nil, fmt.Errorf("remove the deferred hooks: %w", err)
 	}
 
+	return decodeDeferredHooks(data)
+}
+
+// Peek reads the file, and returns the deferred hooks, like Take, but does not remove the file.
+func (s *DeferredHooksStorage) Peek() ([]*DeferredHook, error) {
+	data, err := s.read()
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("read the deferred hooks: %w", err)
+	}
+
+	return decodeDeferredHooks(data)
+}
+
+func decodeDeferredHooks(data []byte) ([]*DeferredHook, error) {
 	var (
 		hooks []*DeferredHook
 		errs  []error
