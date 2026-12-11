@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -62,6 +63,41 @@ func TestChallengeHTTP_Run_renew(t *testing.T) {
 		"--no-random-sleep",
 	)
 	require.NoError(t, err)
+}
+
+func TestChallengeHTTP_Run_deployForce(t *testing.T) {
+	loader.CleanLegoFiles(t.Context())
+
+	marker := filepath.Join(".lego", "deployed")
+
+	args := []string{
+		"run",
+		"-m", testEmail1,
+		"--accept-tos",
+		"-s", caDirectory,
+		"-d", testDomain1,
+		"--http",
+		"--http.address", ":5002",
+		// NOTE: e2e tests run lego with an empty $PATH, and the hook is split on spaces.
+		"--deploy-hook", "/bin/sh -c :>" + marker,
+	}
+
+	err := load.RunLego(t.Context(), args...)
+	require.NoError(t, err)
+
+	require.FileExists(t, marker)
+	require.NoError(t, os.Remove(marker))
+
+	// The certificate is not due for renewal, so the deploy hook is not run.
+	err = load.RunLego(t.Context(), args...)
+	require.NoError(t, err)
+
+	require.NoFileExists(t, marker)
+
+	err = load.RunLego(t.Context(), append(args, "--deploy-force")...)
+	require.NoError(t, err)
+
+	require.FileExists(t, marker)
 }
 
 func TestChallengeHTTP_Run_renew_profile_changed(t *testing.T) {

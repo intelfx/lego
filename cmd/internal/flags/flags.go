@@ -718,6 +718,16 @@ func createDeployHookFlags() []cli.Flag {
 			Usage:    "Define the timeout for the deploy-hook execution.",
 			Value:    2 * time.Minute,
 		},
+		createDeployForceFlag(),
+	}
+}
+
+func createDeployForceFlag() *cli.BoolFlag {
+	return &cli.BoolFlag{
+		Category: categoryHooks,
+		Name:     FlgDeployForce,
+		Sources:  cli.EnvVars(toEnvName(FlgDeployForce)),
+		Usage:    "Run the deploy hooks even if the certificate is not due for renewal.",
 	}
 }
 

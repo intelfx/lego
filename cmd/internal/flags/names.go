@@ -135,6 +135,7 @@ const (
 	FlgPreHookTimeout    = "pre-hook-timeout"
 	FlgDeployHook        = "deploy-hook"
 	FlgDeployHookTimeout = "deploy-hook-timeout"
+	FlgDeployForce       = "deploy-force"
 	FlgPostHook          = "post-hook"
 	FlgPostHookTimeout   = "post-hook-timeout"
 )

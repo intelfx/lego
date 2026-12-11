@@ -100,6 +100,7 @@ lego run [options]
 
 | Flag | Env Var | Usage |
 |------|-------|-------|
+| `--deploy-force` | `LEGO_DEPLOY_FORCE` | Run the deploy hooks even if the certificate is not due for renewal.  |
 | `--deploy-hook string` | `LEGO_DEPLOY_HOOK` | Define a hook. The hook runs, after the creation or the renewal, in cases where a certificate is successfully created/renewed.  |
 | `--deploy-hook-timeout duration` | `LEGO_DEPLOY_HOOK_TIMEOUT` | Define the timeout for the deploy-hook execution. <br> (Default: 2m0s) |
 | `--post-hook string` | `LEGO_POST_HOOK` | Define a post-hook. This hook runs, after the creation or the renewal, in cases where a certificate is created/renewed, regardless of whether any errors occurred.  |
