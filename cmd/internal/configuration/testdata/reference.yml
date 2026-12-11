@@ -108,6 +108,9 @@ hooks:
     command: "./my-post-hook.sh"
     timeout: 3s
 
+hookVars:
+  user: deploy
+
 hookScripts:
   reload:
     argv:

@@ -31,12 +31,15 @@ hooks:
   deploy:
     command: %[2]s %[3]s
 
+hookVars:
+  site: g
+
 hookScripts:
   inline:
     script: echo inline >> %[4]s
   record:
     script: |
-      echo "$0 {{ .Cert.Name }} {{ .Vars.label }} $LEGO_HOOK_CERT_DOMAINS $LEGO_HOOK_ACCOUNT_ID $LEGO_HOOK_ACCOUNT_SERVER" >> %[4]s
+      echo "$0 {{ .Cert.Name }} {{ .Vars.label }} $LEGO_HOOK_CERT_DOMAINS $LEGO_HOOK_ACCOUNT_ID $LEGO_HOOK_ACCOUNT_SERVER {{ .Vars.site }}" >> %[4]s
     deferred: true
   fail:
     script: exit 1
@@ -156,9 +159,9 @@ func TestRunDeferredHooks(t *testing.T) {
 
 	// The global hooks and the hook scripts that are not deferred are not run.
 	expected := []string{
-		"record a x a.example.com acc https://acme.example.com/dir",
-		"record a y a.example.com acc https://acme.example.com/dir",
-		"record c w c.example.com acc https://acme.example.com/dir",
+		"record a x a.example.com acc https://acme.example.com/dir g",
+		"record a y a.example.com acc https://acme.example.com/dir g",
+		"record c w c.example.com acc https://acme.example.com/dir g",
 	}
 
 	assert.Equal(t, expected, strings.Split(strings.TrimSuffix(string(data), "\n"), "\n"))

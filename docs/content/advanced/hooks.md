@@ -149,17 +149,21 @@ certificates:
 
 The variables are defined in the following places, from the lowest to the highest priority:
 
-1. `hookScripts.*.vars`: the default variables of a hook script.
-2. `certificates.*.hooks.vars`: the variables of a certificate, passed to all its hook scripts.
-3. `certificates.*.hooks.*[].vars`: the variables of a reference to a hook script.
+1. `hookVars`: the variables passed to all the hook scripts.
+2. `hookScripts.*.vars`: the default variables of a hook script.
+3. `certificates.*.hooks.vars`: the variables of a certificate, passed to all its hook scripts.
+4. `certificates.*.hooks.*[].vars`: the variables of a reference to a hook script.
 
 A variable defined with a higher priority overrides a variable of the same name defined with a lower priority.
 
 ```yaml
+hookVars:
+  user: deploy
+
 hookScripts:
   push:
     script: |
-      scp "$LEGO_HOOK_CERT_PATH" "$LEGO_HOOK_VAR_HOST:$LEGO_HOOK_VAR_DIR/"
+      scp "$LEGO_HOOK_CERT_PATH" "$LEGO_HOOK_VAR_USER@$LEGO_HOOK_VAR_HOST:$LEGO_HOOK_VAR_DIR/"
     vars:
       dir: /etc/ssl
 
@@ -172,14 +176,14 @@ certificates:
       vars:
         dir: /etc/nginx/ssl
       deploy:
-        # dir=/etc/nginx/ssl, host=edge1.example.com
+        # user=deploy, dir=/etc/nginx/ssl, host=edge1.example.com
         - name: push
           vars:
             host: edge1.example.com
 ```
 
 The variables are passed to the hooks as environment variables named `LEGO_HOOK_VAR_<NAME>`, where `<NAME>` is the variable name in uppercase.
-The global hooks also receive the variables of the certificate.
+The global hooks also receive the variables of the certificate, but not the variables of `hookVars` and of the hook scripts.
 
 ### Templates
 
