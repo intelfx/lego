@@ -23,7 +23,8 @@ import (
 	"github.com/go-acme/lego/v5/registration"
 )
 
-func Process(ctx context.Context, cfg *configuration.Configuration) error {
+// Process obtains or renews the certificates of the configuration.
+func Process(ctx context.Context, cfg *configuration.Configuration, opts Options) error {
 	archiver := storage.NewArchiver(cfg.Storage)
 
 	err := archiver.Accounts(cfg)
@@ -36,10 +37,10 @@ func Process(ctx context.Context, cfg *configuration.Configuration) error {
 		return err
 	}
 
-	return process(ctx, cfg)
+	return process(ctx, cfg, opts)
 }
 
-func process(ctx context.Context, cfg *configuration.Configuration) error {
+func process(ctx context.Context, cfg *configuration.Configuration, opts Options) error {
 	networkStack := getNetworkStack(cfg)
 
 	store := storage.New(cfg.Storage)
@@ -66,7 +67,7 @@ func process(ctx context.Context, cfg *configuration.Configuration) error {
 		)
 
 		for _, chlgNode := range accountNode.Children {
-			err := processChallenges(ctx, lazyClient, chlgNode, store, hm, cfg, networkStack)
+			err := processChallenges(ctx, lazyClient, chlgNode, store, hm, cfg, networkStack, opts)
 			if err != nil {
 				return err
 			}
@@ -76,7 +77,7 @@ func process(ctx context.Context, cfg *configuration.Configuration) error {
 	return nil
 }
 
-func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *configuration.ChallengeNode, store *storage.Storage, hm *hook.Manager, cfg *configuration.Configuration, networkStack challenge.NetworkStack) error {
+func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *configuration.ChallengeNode, store *storage.Storage, hm *hook.Manager, cfg *configuration.Configuration, networkStack challenge.NetworkStack, opts Options) error {
 	if chlgNode.DNS != nil {
 		cleanUp, err := dotenv.Load(chlgNode.DNS.EnvFile)
 
@@ -133,6 +134,7 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 			certsStorage: store.Certificate,
 			hookManager:  hookManager,
 			renewClock:   clock.NewRenewClock(0),
+			deployForce:  opts.DeployForce,
 		}
 
 		err = rp.renew(ctx, cert.ID, resource)
