@@ -120,6 +120,9 @@ hooks:
         - "argument 2"
     timeout: 3s
 
+hookVars:
+  user: deploy
+
 hookScripts:
   reload:
     argv:

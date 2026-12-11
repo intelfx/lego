@@ -487,6 +487,9 @@
         }
       }
     },
+    "hookVars": {
+      "$ref": "#/definitions/hookVars"
+    },
     "log": {
       "$ref": "#/definitions/logSettings"
     }

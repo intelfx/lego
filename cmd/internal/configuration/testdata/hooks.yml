@@ -2,6 +2,9 @@ challenges:
   one:
     http: {}
 
+hookVars:
+  user: deploy
+
 hookScripts:
   reload:
     argv:

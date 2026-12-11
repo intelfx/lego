@@ -108,6 +108,8 @@ func TestReadConfiguration_hooks(t *testing.T) {
 
 	assert.Equal(t, expectedScripts, cfg.HookScripts)
 
+	assert.Equal(t, map[string]string{"user": "deploy"}, cfg.HookVars)
+
 	expectedHooks := &CertificateHooks{
 		Deploy: []*HookScriptRef{
 			{Name: "reload"},

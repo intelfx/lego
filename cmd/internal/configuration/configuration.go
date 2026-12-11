@@ -18,6 +18,7 @@ type Configuration struct {
 	Certificates map[string]*Certificate `yaml:"certificates,omitempty"`
 	Hooks        *Hooks                  `yaml:"hooks,omitempty"`
 	HookScripts  map[string]*HookScript  `yaml:"hookScripts,omitempty"`
+	HookVars     map[string]string       `yaml:"hookVars,omitempty"`
 	Log          *Log                    `yaml:"log,omitempty"`
 }
 
@@ -167,7 +168,8 @@ type HookScript struct {
 	// Deferred hook scripts are recorded instead of being run, and are run by the "hooks run" command.
 	Deferred bool `yaml:"deferred,omitempty"`
 
-	// Vars are the default variables of the hook script, overridden by the variables of the certificate.
+	// Vars are the default variables of the hook script, overriding the global hook variables,
+	// and overridden by the variables of the certificate.
 	Vars map[string]string `yaml:"vars,omitempty"`
 }
 
