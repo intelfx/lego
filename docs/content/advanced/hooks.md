@@ -73,6 +73,15 @@ hooks:
 {{% /tab %}}
 {{< /tabs >}}
 
+By default, the deploy hooks are only run when the certificate is created or renewed.
+To also run them when the certificate is not due for renewal (e.g. after changing the deploy hooks), use `--deploy-force`:
+
+```bash
+lego run -d 'example.com' --deploy-hook='./my-deploy-hook.sh' --deploy-force
+```
+
+In this case, the pre-hooks and the post-hooks are not run.
+
 ## Post-Hook
 
 This hook is executed, after the creation or the renewal, in cases where a certificate is created/renewed, regardless of whether any errors occurred.

@@ -41,7 +41,7 @@ func (p *renewProcessor) renew(ctx context.Context, certID string, resource *sto
 	changed := hasChanged(resource, p.cmd)
 
 	if p.cmd.IsSet(flags.FlgCSR) {
-		return p.renewForCSR(ctx, certID, changed)
+		return p.renewForCSR(ctx, certID, resource, changed)
 	}
 
 	domains := p.cmd.StringSlice(flags.FlgDomains)
@@ -49,10 +49,10 @@ func (p *renewProcessor) renew(ctx context.Context, certID string, resource *sto
 		domains = resource.Domains
 	}
 
-	return p.renewForDomains(ctx, certID, domains, changed)
+	return p.renewForDomains(ctx, certID, resource, domains, changed)
 }
 
-func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, domains []string, changed bool) error {
+func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, resource *storage.Certificate, domains []string, changed bool) error {
 	certificates, err := p.certsStorage.ReadCertificate(certID)
 	if err != nil {
 		return fmt.Errorf("error while reading the certificate for %q: %w", certID, err)
@@ -83,7 +83,7 @@ func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, dom
 		}
 
 		if ariRenewalTime == nil && !p.cmd.Bool(flags.FlgRenewForce) && !p.renewClock.IsInRenewalPeriod(cert, certID, getFlagRenewDays(p.cmd)) {
-			return nil
+			return p.notRenewed(ctx, certID, resource)
 		}
 	} else {
 		log.Info("Changes detected in the certificate configuration.")
@@ -151,7 +151,7 @@ func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, dom
 	return p.hookManager.Deploy(ctx, certRes, options)
 }
 
-func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, changed bool) error {
+func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, resource *storage.Certificate, changed bool) error {
 	csr, err := storage.ReadCSRFile(p.cmd.String(flags.FlgCSR))
 	if err != nil {
 		return fmt.Errorf("CSR: could not read file %q: %w", p.cmd.String(flags.FlgCSR), err)
@@ -181,7 +181,7 @@ func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, changed
 		}
 
 		if ariRenewalTime == nil && !p.cmd.Bool(flags.FlgRenewForce) && !p.renewClock.IsInRenewalPeriod(cert, certID, getFlagRenewDays(p.cmd)) {
-			return nil
+			return p.notRenewed(ctx, certID, resource)
 		}
 	} else {
 		log.Info("Changes detected in the certificate configuration.")
@@ -232,6 +232,17 @@ func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, changed
 	}
 
 	return p.hookManager.Deploy(ctx, certRes, options)
+}
+
+// notRenewed runs the deploy hooks of a certificate that is not due for renewal, if forced.
+func (p *renewProcessor) notRenewed(ctx context.Context, certID string, resource *storage.Certificate) error {
+	if !p.cmd.Bool(flags.FlgDeployForce) {
+		return nil
+	}
+
+	log.Info("Running the deploy hooks without renewal.", log.CertNameAttr(certID))
+
+	return p.hookManager.DeploySaved(ctx, certID, resource.Domains, resource.KeyType, newSaveOptions(p.cmd))
 }
 
 func (p *renewProcessor) getARIInfo(ctx context.Context, certID string, cert *x509.Certificate) (*time.Time, string, error) {
