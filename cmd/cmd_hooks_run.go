@@ -23,5 +23,5 @@ func hooksRun(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	return root.RunDeferredHooks(ctx, cfg)
+	return root.RunDeferredHooks(ctx, cfg, cmd.Bool(flags.FlgKeep))
 }

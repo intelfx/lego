@@ -136,7 +136,7 @@ func TestRunDeferredHooks(t *testing.T) {
 	err = os.WriteFile(deferredHooksPath, []byte(deferredHooksContent), 0o600)
 	require.NoError(t, err)
 
-	err = RunDeferredHooks(t.Context(), cfg)
+	err = RunDeferredHooks(t.Context(), cfg, false)
 	require.Error(t, err)
 
 	expectedErrors := []string{
@@ -169,6 +169,6 @@ func TestRunDeferredHooks(t *testing.T) {
 	assert.NoFileExists(t, deferredHooksPath)
 
 	// The deferred hooks are only run once.
-	err = RunDeferredHooks(t.Context(), cfg)
+	err = RunDeferredHooks(t.Context(), cfg, false)
 	require.NoError(t, err)
 }
