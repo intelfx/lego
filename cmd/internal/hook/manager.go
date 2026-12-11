@@ -197,6 +197,7 @@ func (h *Manager) launchAction(ctx context.Context, action *Action) error {
 	}
 
 	vars := make(map[string]string)
+	maps.Copy(vars, action.DefaultVars)
 	maps.Copy(vars, h.vars)
 	maps.Copy(vars, action.Vars)
 

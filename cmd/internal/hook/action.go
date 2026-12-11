@@ -25,7 +25,10 @@ type Action struct {
 	// Templated enables the template rendering of Argv or Script.
 	Templated bool
 
-	// Vars are the variables of this action, merged with the variables of the Manager.
+	// DefaultVars are the default variables of this action, overridden by the variables of the Manager.
+	DefaultVars map[string]string
+
+	// Vars are the variables of this action, overriding the variables of the Manager.
 	Vars map[string]string
 
 	Timeout time.Duration
