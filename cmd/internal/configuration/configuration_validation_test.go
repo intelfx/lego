@@ -385,6 +385,26 @@ func Test_validateHookScripts(t *testing.T) {
 			},
 			expected: `hook script 'a': script: template: a:1: function "unknown" not defined`,
 		},
+		{
+			desc: "valid variables",
+			scripts: map[string]*HookScript{
+				"a": {Script: "echo", Vars: map[string]string{"foo": "a", "_Bar_2": "b"}},
+			},
+		},
+		{
+			desc: "invalid variable name",
+			scripts: map[string]*HookScript{
+				"a": {Script: "echo", Vars: map[string]string{"foo-bar": "a"}},
+			},
+			expected: "hook script 'a': invalid variable name 'foo-bar'",
+		},
+		{
+			desc: "variable names with the same environment variable name",
+			scripts: map[string]*HookScript{
+				"a": {Script: "echo", Vars: map[string]string{"foo": "a", "FOO": "b"}},
+			},
+			expected: "hook script 'a': the variables 'FOO' and 'foo' have the same environment variable name",
+		},
 	}
 
 	for _, test := range testCases {
@@ -407,6 +427,7 @@ func Test_validateCertificateHooks(t *testing.T) {
 	scripts := map[string]*HookScript{
 		"a": {Script: "echo"},
 		"d": {Script: "echo", Deferred: true},
+		"v": {Script: "echo", Vars: map[string]string{"foo": "a", "bar": "b"}},
 	}
 
 	testCases := []struct {
@@ -488,6 +509,21 @@ func Test_validateCertificateHooks(t *testing.T) {
 				Vars:   map[string]string{"foo": "a"},
 			},
 			expected: "deploy: hook script 'a': the variables 'Foo' and 'foo' have the same environment variable name",
+		},
+		{
+			desc: "certificate and reference variables override the hook script variables",
+			hooks: &CertificateHooks{
+				Deploy: []*HookScriptRef{{Name: "v", Vars: map[string]string{"bar": "d"}}},
+				Vars:   map[string]string{"foo": "c"},
+			},
+		},
+		{
+			desc: "hook script and certificate variable names with the same environment variable name",
+			hooks: &CertificateHooks{
+				Deploy: []*HookScriptRef{{Name: "v"}},
+				Vars:   map[string]string{"Foo": "c"},
+			},
+			expected: "deploy: hook script 'v': the variables 'Foo' and 'foo' have the same environment variable name",
 		},
 	}
 

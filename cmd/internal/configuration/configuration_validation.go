@@ -148,6 +148,7 @@ func validateHookScriptRef(scripts map[string]*HookScript, certVars map[string]s
 	}
 
 	vars := make(map[string]string)
+	maps.Copy(vars, scripts[ref.Name].Vars)
 	maps.Copy(vars, certVars)
 	maps.Copy(vars, ref.Vars)
 
@@ -235,7 +236,7 @@ func validateHookScript(name string, script *HookScript) error {
 		}
 	}
 
-	return nil
+	return validateHookVars(script.Vars)
 }
 
 func isHookScriptUsed(cfg *Configuration, name string) bool {

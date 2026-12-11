@@ -166,6 +166,9 @@ type HookScript struct {
 
 	// Deferred hook scripts are recorded instead of being run, and are run by the "hooks run" command.
 	Deferred bool `yaml:"deferred,omitempty"`
+
+	// Vars are the default variables of the hook script, overridden by the variables of the certificate.
+	Vars map[string]string `yaml:"vars,omitempty"`
 }
 
 // CertificateHooks are the hook scripts run for a certificate, in addition to the global hooks.

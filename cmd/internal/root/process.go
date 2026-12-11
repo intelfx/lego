@@ -273,11 +273,12 @@ func toDeployActions(certID string, scripts map[string]*configuration.HookScript
 
 func newHookAction(script *configuration.HookScript, ref *configuration.HookScriptRef) *hook.Action {
 	return &hook.Action{
-		Name:      script.ID,
-		Argv:      script.Argv,
-		Script:    script.Script,
-		Templated: true,
-		Vars:      ref.Vars,
-		Timeout:   script.Timeout,
+		Name:        script.ID,
+		Argv:        script.Argv,
+		Script:      script.Script,
+		Templated:   true,
+		DefaultVars: script.Vars,
+		Vars:        ref.Vars,
+		Timeout:     script.Timeout,
 	}
 }

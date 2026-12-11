@@ -99,6 +99,7 @@ func TestReadConfiguration_hooks(t *testing.T) {
 			Argv:     []string{"systemctl", "reload", "{{ .Vars.unit }}"},
 			Timeout:  30 * time.Second,
 			Deferred: true,
+			Vars:     map[string]string{"unit": "httpd"},
 		},
 		"push": {
 			Script: "scp {{ .Cert.Path | shq }} {{ .Vars.host | shq }}:/etc/ssl/\n",
