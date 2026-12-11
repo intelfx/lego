@@ -339,9 +339,10 @@ func Test_validateAccounts(t *testing.T) {
 
 func Test_validateHookScripts(t *testing.T) {
 	testCases := []struct {
-		desc     string
-		scripts  map[string]*HookScript
-		expected string
+		desc       string
+		globalVars map[string]string
+		scripts    map[string]*HookScript
+		expected   string
 	}{
 		{
 			desc: "valid",
@@ -405,13 +406,36 @@ func Test_validateHookScripts(t *testing.T) {
 			},
 			expected: "hook script 'a': the variables 'FOO' and 'foo' have the same environment variable name",
 		},
+		{
+			desc:       "hook script variables override the global variables",
+			globalVars: map[string]string{"foo": "a"},
+			scripts: map[string]*HookScript{
+				"a": {Script: "echo", Vars: map[string]string{"foo": "b"}},
+			},
+		},
+		{
+			desc:       "invalid global variable name",
+			globalVars: map[string]string{"foo-bar": "a"},
+			scripts: map[string]*HookScript{
+				"a": {Script: "echo"},
+			},
+			expected: "hook variables: invalid variable name 'foo-bar'",
+		},
+		{
+			desc:       "global and hook script variable names with the same environment variable name",
+			globalVars: map[string]string{"Foo": "a"},
+			scripts: map[string]*HookScript{
+				"a": {Script: "echo", Vars: map[string]string{"foo": "b"}},
+			},
+			expected: "hook script 'a': the variables 'Foo' and 'foo' have the same environment variable name",
+		},
 	}
 
 	for _, test := range testCases {
 		t.Run(test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateHookScripts(&Configuration{HookScripts: test.scripts})
+			err := validateHookScripts(&Configuration{HookScripts: test.scripts, HookVars: test.globalVars})
 			if test.expected == "" {
 				require.NoError(t, err)
 
@@ -429,6 +453,8 @@ func Test_validateCertificateHooks(t *testing.T) {
 		"d": {Script: "echo", Deferred: true},
 		"v": {Script: "echo", Vars: map[string]string{"foo": "a", "bar": "b"}},
 	}
+
+	globalVars := map[string]string{"baz": "g"}
 
 	testCases := []struct {
 		desc     string
@@ -525,13 +551,28 @@ func Test_validateCertificateHooks(t *testing.T) {
 			},
 			expected: "deploy: hook script 'v': the variables 'Foo' and 'foo' have the same environment variable name",
 		},
+		{
+			desc: "certificate variables override the global variables",
+			hooks: &CertificateHooks{
+				Deploy: []*HookScriptRef{{Name: "a"}},
+				Vars:   map[string]string{"baz": "c"},
+			},
+		},
+		{
+			desc: "global and certificate variable names with the same environment variable name",
+			hooks: &CertificateHooks{
+				Deploy: []*HookScriptRef{{Name: "a"}},
+				Vars:   map[string]string{"BAZ": "c"},
+			},
+			expected: "deploy: hook script 'a': the variables 'BAZ' and 'baz' have the same environment variable name",
+		},
 	}
 
 	for _, test := range testCases {
 		t.Run(test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateCertificateHooks(scripts, test.hooks)
+			err := validateCertificateHooks(globalVars, scripts, test.hooks)
 			if test.expected == "" {
 				require.NoError(t, err)
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net"
 	"net/http"
 	"strings"
@@ -274,12 +275,16 @@ func toDeployActions(cfg *configuration.Configuration, certID string, refs []*co
 func newHookAction(cfg *configuration.Configuration, ref *configuration.HookScriptRef) *hook.Action {
 	script := cfg.HookScripts[ref.Name]
 
+	defaultVars := make(map[string]string)
+	maps.Copy(defaultVars, cfg.HookVars)
+	maps.Copy(defaultVars, script.Vars)
+
 	return &hook.Action{
 		Name:        script.ID,
 		Argv:        script.Argv,
 		Script:      script.Script,
 		Templated:   true,
-		DefaultVars: script.Vars,
+		DefaultVars: defaultVars,
 		Vars:        ref.Vars,
 		Timeout:     script.Timeout,
 	}

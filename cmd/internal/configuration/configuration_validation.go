@@ -64,7 +64,7 @@ func validateCertificates(cfg *Configuration) error {
 			return fmt.Errorf("certificate '%s': challenge: %w", name, err)
 		}
 
-		err = validateCertificateHooks(cfg.HookScripts, cert.Hooks)
+		err = validateCertificateHooks(cfg.HookVars, cfg.HookScripts, cert.Hooks)
 		if err != nil {
 			return fmt.Errorf("certificate '%s': hooks: %w", name, err)
 		}
@@ -101,7 +101,7 @@ func validateCertificate(cert *Certificate) error {
 	return nil
 }
 
-func validateCertificateHooks(scripts map[string]*HookScript, hooks *CertificateHooks) error {
+func validateCertificateHooks(globalVars map[string]string, scripts map[string]*HookScript, hooks *CertificateHooks) error {
 	if hooks == nil {
 		return nil
 	}
@@ -123,7 +123,7 @@ func validateCertificateHooks(scripts map[string]*HookScript, hooks *Certificate
 
 	for _, stage := range stages {
 		for _, ref := range stage.refs {
-			err := validateHookScriptRef(scripts, hooks.Vars, ref)
+			err := validateHookScriptRef(globalVars, scripts, hooks.Vars, ref)
 			if err != nil {
 				return fmt.Errorf("%s: %w", stage.name, err)
 			}
@@ -137,7 +137,7 @@ func validateCertificateHooks(scripts map[string]*HookScript, hooks *Certificate
 	return nil
 }
 
-func validateHookScriptRef(scripts map[string]*HookScript, certVars map[string]string, ref *HookScriptRef) error {
+func validateHookScriptRef(globalVars map[string]string, scripts map[string]*HookScript, certVars map[string]string, ref *HookScriptRef) error {
 	if ref == nil || ref.Name == "" {
 		return errors.New("a hook script name is required")
 	}
@@ -148,6 +148,7 @@ func validateHookScriptRef(scripts map[string]*HookScript, certVars map[string]s
 	}
 
 	vars := make(map[string]string)
+	maps.Copy(vars, globalVars)
 	maps.Copy(vars, scripts[ref.Name].Vars)
 	maps.Copy(vars, certVars)
 	maps.Copy(vars, ref.Vars)
@@ -199,12 +200,17 @@ func isValidVarName(name string) bool {
 }
 
 func validateHookScripts(cfg *Configuration) error {
+	err := validateHookVars(cfg.HookVars)
+	if err != nil {
+		return fmt.Errorf("hook variables: %w", err)
+	}
+
 	for name, script := range cfg.HookScripts {
 		if strings.TrimSpace(name) == "" {
 			return errors.New("the hook script name cannot be empty")
 		}
 
-		err := validateHookScript(name, script)
+		err := validateHookScript(cfg.HookVars, name, script)
 		if err != nil {
 			return fmt.Errorf("hook script '%s': %w", name, err)
 		}
@@ -217,7 +223,7 @@ func validateHookScripts(cfg *Configuration) error {
 	return nil
 }
 
-func validateHookScript(name string, script *HookScript) error {
+func validateHookScript(globalVars map[string]string, name string, script *HookScript) error {
 	if (len(script.Argv) > 0) == (script.Script != "") {
 		return errors.New("exactly one of 'argv' or 'script' must be defined")
 	}
@@ -236,7 +242,11 @@ func validateHookScript(name string, script *HookScript) error {
 		}
 	}
 
-	return validateHookVars(script.Vars)
+	vars := make(map[string]string)
+	maps.Copy(vars, globalVars)
+	maps.Copy(vars, script.Vars)
+
+	return validateHookVars(vars)
 }
 
 func isHookScriptUsed(cfg *Configuration, name string) bool {

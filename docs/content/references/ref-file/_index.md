@@ -569,6 +569,14 @@ hooks:
 ## Hook Scripts
 
 ```yml
+# The variables passed to all the hook scripts (but not to the global hooks).
+# They are overridden by the variables of the hook scripts, of the certificates, and of the references.
+# The names must only contain letters, digits, and underscores, and must not start with a digit.
+#
+# Optional.
+hookVars:
+  user: deploy
+
 # Hook scripts referenced by the certificates (`certificates.*.hooks`).
 # The arguments and the scripts are Go templates.
 #
@@ -599,7 +607,8 @@ hookScripts:
     # Default: false.
     deferred: true
 
-    # The default variables of the hook script, overridden by the variables of the certificate and of the reference.
+    # The default variables of the hook script.
+    # They override the variables of `hookVars`, and are overridden by the variables of the certificate and of the reference.
     # The names must only contain letters, digits, and underscores, and must not start with a digit.
     #
     # Optional.
