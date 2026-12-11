@@ -330,6 +330,9 @@
         },
         "deferred": {
           "type": "boolean"
+        },
+        "vars": {
+          "$ref": "#/definitions/hookVars"
         }
       },
       "oneOf": [

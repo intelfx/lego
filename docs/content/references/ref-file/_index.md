@@ -197,6 +197,7 @@ certificates:
     # Optional.
     hooks:
       # The variables passed to all the hooks of this certificate (including the global hooks).
+      # They override the variables of the hook scripts.
       # The names must only contain letters, digits, and underscores, and must not start with a digit.
       #
       # Optional.
@@ -597,6 +598,13 @@ hookScripts:
     # Optional.
     # Default: false.
     deferred: true
+
+    # The default variables of the hook script, overridden by the variables of the certificate and of the reference.
+    # The names must only contain letters, digits, and underscores, and must not start with a digit.
+    #
+    # Optional.
+    vars:
+      unit: nginx
 
   push:
     # The shell script, run with `/bin/sh -c`.

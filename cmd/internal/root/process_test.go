@@ -39,7 +39,8 @@ func Test_withCertificateHooks(t *testing.T) {
 		},
 		"script": {
 			ID:      "script",
-			Script:  `echo "script {{ .Vars.host }} $LEGO_HOOK_VAR_UNIT {{ .Cert.Name }}" >> ` + tmpl.ShellQuote(output),
+			Script:  `echo "script {{ .Vars.host }} $LEGO_HOOK_VAR_UNIT {{ .Cert.Name }} {{ .Vars.port }}" >> ` + tmpl.ShellQuote(output),
+			Vars:    map[string]string{"unit": "httpd", "port": "22"},
 			Timeout: time.Second,
 		},
 	}
@@ -71,7 +72,7 @@ func Test_withCertificateHooks(t *testing.T) {
 	expected := []string{
 		"global nginx",
 		"argv a",
-		"script b nginx foo",
+		"script b nginx foo 22",
 		"global ",
 	}
 

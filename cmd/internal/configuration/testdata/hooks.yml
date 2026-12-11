@@ -10,6 +10,8 @@ hookScripts:
       - '{{ .Vars.unit }}'
     timeout: 30s
     deferred: true
+    vars:
+      unit: httpd
   push:
     script: |
       scp {{ .Cert.Path | shq }} {{ .Vars.host | shq }}:/etc/ssl/
