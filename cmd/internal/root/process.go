@@ -65,7 +65,7 @@ func process(ctx context.Context, cfg *configuration.Configuration) error {
 		)
 
 		for _, chlgNode := range accountNode.Children {
-			err := processChallenges(ctx, lazyClient, chlgNode, store, hm, cfg.HookScripts, networkStack)
+			err := processChallenges(ctx, lazyClient, chlgNode, store, hm, cfg, networkStack)
 			if err != nil {
 				return err
 			}
@@ -75,7 +75,7 @@ func process(ctx context.Context, cfg *configuration.Configuration) error {
 	return nil
 }
 
-func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *configuration.ChallengeNode, store *storage.Storage, hm *hook.Manager, hookScripts map[string]*configuration.HookScript, networkStack challenge.NetworkStack) error {
+func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *configuration.ChallengeNode, store *storage.Storage, hm *hook.Manager, cfg *configuration.Configuration, networkStack challenge.NetworkStack) error {
 	if chlgNode.DNS != nil {
 		cleanUp, err := dotenv.Load(chlgNode.DNS.EnvFile)
 
@@ -105,7 +105,7 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 	for _, cert := range chlgNode.Certificates {
 		// Clone the hook manager for each certificate because:
 		// each certificate is different, so the metadata and the hooks are different, except for the account information and the global hooks.
-		hookManager := hm.Clone(withCertificateHooks(cert, hookScripts, store.DeferredHooks))
+		hookManager := hm.Clone(withCertificateHooks(cfg, cert, store.DeferredHooks))
 
 		resource, err := store.Certificate.ReadResource(cert.ID)
 		if err != nil {
@@ -223,7 +223,7 @@ func addHook(h *configuration.Hook, optFn func(cmd string, timeout time.Duration
 	return optFn(h.Cmd, h.Timeout)
 }
 
-func withCertificateHooks(cert *configuration.Certificate, scripts map[string]*configuration.HookScript, deferredHooks *storage.DeferredHooksStorage) hook.Option {
+func withCertificateHooks(cfg *configuration.Configuration, cert *configuration.Certificate, deferredHooks *storage.DeferredHooksStorage) hook.Option {
 	hooks := cert.Hooks
 	if hooks == nil {
 		return hook.Noop
@@ -231,28 +231,28 @@ func withCertificateHooks(cert *configuration.Certificate, scripts map[string]*c
 
 	return func(m *hook.Manager) {
 		hook.WithVars(hooks.Vars)(m)
-		hook.WithPreActions(toHookActions(scripts, hooks.Pre)...)(m)
-		hook.WithDeployActions(toDeployActions(cert.ID, scripts, hooks.Deploy, deferredHooks)...)(m)
-		hook.WithPostActions(toHookActions(scripts, hooks.Post)...)(m)
+		hook.WithPreActions(toHookActions(cfg, hooks.Pre)...)(m)
+		hook.WithDeployActions(toDeployActions(cfg, cert.ID, hooks.Deploy, deferredHooks)...)(m)
+		hook.WithPostActions(toHookActions(cfg, hooks.Post)...)(m)
 	}
 }
 
-func toHookActions(scripts map[string]*configuration.HookScript, refs []*configuration.HookScriptRef) []*hook.Action {
+func toHookActions(cfg *configuration.Configuration, refs []*configuration.HookScriptRef) []*hook.Action {
 	actions := make([]*hook.Action, 0, len(refs))
 
 	for _, ref := range refs {
-		actions = append(actions, newHookAction(scripts[ref.Name], ref))
+		actions = append(actions, newHookAction(cfg, ref))
 	}
 
 	return actions
 }
 
 // toDeployActions returns the deploy actions, where the deferred hook scripts are recorded instead of being run.
-func toDeployActions(certID string, scripts map[string]*configuration.HookScript, refs []*configuration.HookScriptRef, deferredHooks *storage.DeferredHooksStorage) []*hook.Action {
-	actions := toHookActions(scripts, refs)
+func toDeployActions(cfg *configuration.Configuration, certID string, refs []*configuration.HookScriptRef, deferredHooks *storage.DeferredHooksStorage) []*hook.Action {
+	actions := toHookActions(cfg, refs)
 
 	for i, ref := range refs {
-		if !scripts[ref.Name].Deferred {
+		if !cfg.HookScripts[ref.Name].Deferred {
 			continue
 		}
 
@@ -271,7 +271,9 @@ func toDeployActions(certID string, scripts map[string]*configuration.HookScript
 	return actions
 }
 
-func newHookAction(script *configuration.HookScript, ref *configuration.HookScriptRef) *hook.Action {
+func newHookAction(cfg *configuration.Configuration, ref *configuration.HookScriptRef) *hook.Action {
+	script := cfg.HookScripts[ref.Name]
+
 	return &hook.Action{
 		Name:        script.ID,
 		Argv:        script.Argv,
