@@ -692,6 +692,7 @@ lego hooks run [options]
 | Flag | Env Var | Usage |
 |------|-------|-------|
 | `--help`, `-h` |  | show help  |
+| `--keep` |  | Keep the deferred hooks file after running the hooks (e.g. to debug the deferred hook scripts).  |
 
 #### Flags related to the configuration file:
 

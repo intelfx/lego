@@ -275,6 +275,7 @@ Deferred hook scripts are only allowed in the `deploy` stage.
 `lego hooks run` reads and removes the file, then runs the referenced hook scripts.
 For each certificate, they are run in the order of the `deploy` list, and the first failure stops the remaining ones.
 The failed hook scripts are not recorded again.
+With `--keep`, the file is not removed (e.g. to debug the deferred hook scripts).
 
 Only the references are read from the file.
 The hook scripts, the variables, and the metadata (account, domains, key type, paths) are taken from the configuration file.

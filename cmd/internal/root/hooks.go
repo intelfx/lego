@@ -22,13 +22,19 @@ const deferredStageDeploy = "deploy"
 // The deferred hooks file may be written by a less privileged process,
 // so only the references to the hook scripts are read from it:
 // the commands, the variables and the metadata are taken from the configuration.
-func RunDeferredHooks(ctx context.Context, cfg *configuration.Configuration) error {
+// If keep is true, the deferred hooks file is not removed.
+func RunDeferredHooks(ctx context.Context, cfg *configuration.Configuration, keep bool) error {
 	store := storage.New(cfg.Storage)
 
 	var errs []error
 
+	readDeferredHooks := store.DeferredHooks.Take
+	if keep {
+		readDeferredHooks = store.DeferredHooks.Peek
+	}
+
 	// The invalid lines are reported, and the valid lines are still run.
-	deferredHooks, err := store.DeferredHooks.Take()
+	deferredHooks, err := readDeferredHooks()
 	if err != nil {
 		errs = append(errs, err)
 	}
