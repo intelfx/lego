@@ -59,7 +59,7 @@ func Test_withCertificateHooks(t *testing.T) {
 		}),
 	)
 
-	err = hm.Clone(withCertificateHooks(&configuration.Certificate{ID: "foo", Hooks: hooks}, scripts, storage.NewDeferredHooksStorage(dir))).Deploy(t.Context(), &certificate.Resource{ID: "foo"}, &storage.SaveOptions{})
+	err = hm.Clone(withCertificateHooks(&configuration.Configuration{HookScripts: scripts}, &configuration.Certificate{ID: "foo", Hooks: hooks}, storage.NewDeferredHooksStorage(dir))).Deploy(t.Context(), &certificate.Resource{ID: "foo"}, &storage.SaveOptions{})
 	require.NoError(t, err)
 
 	// The certificate hooks are not added to the original manager.
@@ -118,7 +118,7 @@ func Test_withCertificateHooks_deferred(t *testing.T) {
 
 	hm := hook.NewManager(storage.NewCertificatesStorage(dir))
 
-	err := hm.Clone(withCertificateHooks(cert, scripts, deferredHooks)).Deploy(t.Context(), &certificate.Resource{ID: "foo"}, &storage.SaveOptions{})
+	err := hm.Clone(withCertificateHooks(&configuration.Configuration{HookScripts: scripts}, cert, deferredHooks)).Deploy(t.Context(), &certificate.Resource{ID: "foo"}, &storage.SaveOptions{})
 	require.NoError(t, err)
 
 	data, err := os.ReadFile(output)

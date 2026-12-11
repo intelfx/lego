@@ -120,7 +120,7 @@ func runCertificateDeferredHooks(ctx context.Context, cfg *configuration.Configu
 	for _, i := range indexes {
 		ref := cert.Hooks.Deploy[i]
 
-		actions = append(actions, newHookAction(cfg.HookScripts[ref.Name], ref))
+		actions = append(actions, newHookAction(cfg, ref))
 	}
 
 	hookManager := hook.NewManager(certsStorage,
