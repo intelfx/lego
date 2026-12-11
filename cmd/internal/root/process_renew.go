@@ -33,19 +33,22 @@ type renewProcessor struct {
 	hookManager  *hook.Manager
 
 	renewClock *clock.RenewClock
+
+	// deployForce runs the deploy hooks of a certificate that is not due for renewal.
+	deployForce bool
 }
 
 func (p *renewProcessor) renew(ctx context.Context, certID string, resource *storage.Certificate) error {
 	changed := hasChanged(resource, p.certConfig)
 
 	if p.certConfig.CSR != "" {
-		return p.renewForCSR(ctx, certID, changed)
+		return p.renewForCSR(ctx, certID, resource, changed)
 	}
 
-	return p.renewForDomains(ctx, certID, changed)
+	return p.renewForDomains(ctx, certID, resource, changed)
 }
 
-func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, changed bool) error {
+func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, resource *storage.Certificate, changed bool) error {
 	certificates, err := p.certsStorage.ReadCertificate(certID)
 	if err != nil {
 		return fmt.Errorf("error while reading the certificate for %q: %w", certID, err)
@@ -73,7 +76,7 @@ func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, cha
 		}
 
 		if ariRenewalTime == nil && !p.renewClock.IsInRenewalPeriod(cert, certID, p.certConfig.Renew.Days) {
-			return nil
+			return p.notRenewed(ctx, certID, resource)
 		}
 	} else {
 		log.Info("Changes detected in the certificate configuration.")
@@ -143,7 +146,7 @@ func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, cha
 	return p.hookManager.Deploy(ctx, certRes, options)
 }
 
-func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, changed bool) error {
+func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, resource *storage.Certificate, changed bool) error {
 	csr, err := storage.ReadCSRFile(p.certConfig.CSR)
 	if err != nil {
 		return fmt.Errorf("CSR: could not read file %q: %w", p.certConfig.CSR, err)
@@ -173,7 +176,7 @@ func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, changed
 		}
 
 		if ariRenewalTime == nil && !p.renewClock.IsInRenewalPeriod(cert, certID, p.certConfig.Renew.Days) {
-			return nil
+			return p.notRenewed(ctx, certID, resource)
 		}
 	} else {
 		log.Info("Changes detected in the certificate configuration.")
@@ -234,6 +237,24 @@ func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, changed
 	}
 
 	return p.hookManager.Deploy(ctx, certRes, options)
+}
+
+// notRenewed runs the deploy hooks of a certificate that is not due for renewal, if forced.
+func (p *renewProcessor) notRenewed(ctx context.Context, certID string, resource *storage.Certificate) error {
+	if !p.deployForce {
+		return nil
+	}
+
+	log.Info("Running the deploy hooks without renewal.", log.CertNameAttr(certID))
+
+	options := newSaveOptions(p.certConfig)
+
+	if p.certConfig.CSR != "" {
+		// Same as renewForCSR: there is no private key.
+		options.PEM = false
+	}
+
+	return p.hookManager.DeploySaved(ctx, certID, resource.Domains, resource.KeyType, options)
 }
 
 func (p *renewProcessor) getARIInfo(ctx context.Context, certID string, cert *x509.Certificate) (*time.Time, string, error) {

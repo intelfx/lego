@@ -51,7 +51,7 @@ func rootRun(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	err = root.Process(ctx, cfg)
+	err = root.Process(ctx, cfg, getRootOptions(cmd))
 	if err != nil {
 		return err
 	}
@@ -59,4 +59,10 @@ func rootRun(ctx context.Context, cmd *cli.Command) error {
 	store := storage.NewConfigurationStorage(cfg.Storage)
 
 	return store.Backup(cfg)
+}
+
+func getRootOptions(cmd *cli.Command) root.Options {
+	return root.Options{
+		DeployForce: cmd.Bool(flags.FlgDeployForce),
+	}
 }

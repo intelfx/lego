@@ -83,6 +83,43 @@ record post example.localhost foo
 	require.Equal(t, expected, string(data))
 }
 
+func TestChallengeHTTP_Run_deployForce(t *testing.T) {
+	loader.CleanLegoFiles(t.Context())
+
+	cfgPath := filepath.Join("fixtures", "lego_http-hooks.yml")
+
+	err := load.RunLego(t.Context(),
+		"--config", cfgPath,
+		"--log.level", "debug",
+	)
+	require.NoError(t, err)
+
+	// The certificate is not due for renewal, so no hook is run.
+	err = load.RunLego(t.Context(),
+		"--config", cfgPath,
+		"--log.level", "debug",
+	)
+	require.NoError(t, err)
+
+	err = load.RunLego(t.Context(),
+		"--config", cfgPath,
+		"--log.level", "debug",
+		"--deploy-force",
+	)
+	require.NoError(t, err)
+
+	data, err := os.ReadFile(filepath.Join(".lego", "hooks.log"))
+	require.NoError(t, err)
+
+	expected := `record pre example.localhost foo
+record deploy example.localhost foo
+record post example.localhost foo
+record deploy example.localhost foo
+`
+
+	require.Equal(t, expected, string(data))
+}
+
 func TestChallengeHTTP_Run_deferredHooks(t *testing.T) {
 	loader.CleanLegoFiles(t.Context())
 

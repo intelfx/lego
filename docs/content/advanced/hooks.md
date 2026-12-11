@@ -76,9 +76,24 @@ hooks:
 By default, the deploy hooks are only run when the certificate is created or renewed.
 To also run them when the certificate is not due for renewal (e.g. after changing the deploy hooks), use `--deploy-force`:
 
+{{< tabs groupid="usage-examples" >}}
+{{% tab title="Classic Way" %}}
+
 ```bash
 lego run -d 'example.com' --deploy-hook='./my-deploy-hook.sh' --deploy-force
 ```
+
+{{% /tab %}}
+{{% tab title="With a Configuration File" %}}
+
+```bash
+lego --config .lego.yaml --deploy-force
+```
+
+The [deferred hook scripts]({{% ref "advanced/hooks/#deferred-hook-scripts" %}}) are recorded instead of being run, as usual.
+
+{{% /tab %}}
+{{< /tabs >}}
 
 In this case, the pre-hooks and the post-hooks are not run.
 
