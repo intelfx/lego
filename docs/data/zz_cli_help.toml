@@ -20,6 +20,12 @@ lego [options]
 |------|-------|-------|
 | `--help`, `-h` |  | show help  |
 
+#### Flags related to hooks:
+
+| Flag | Env Var | Usage |
+|------|-------|-------|
+| `--deploy-force` | `LEGO_DEPLOY_FORCE` | Run the deploy hooks even if the certificate is not due for renewal.  |
+
 #### Flags related to logs:
 
 | Flag | Env Var | Usage |

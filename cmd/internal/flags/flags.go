@@ -22,8 +22,12 @@ import (
 )
 
 func CreateRootFlags() []cli.Flag {
+	deployForceFlag := createDeployForceFlag()
+	deployForceFlag.Local = true
+
 	flags := []cli.Flag{
 		createConfigFlag(),
+		deployForceFlag,
 	}
 
 	flags = append(flags, createLogFlags()...)
