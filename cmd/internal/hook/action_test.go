@@ -132,6 +132,20 @@ func Test_Manager_vars(t *testing.T) {
 				Vars:      map[string]string{"host": "b"},
 				Timeout:   time.Second,
 			},
+			&Action{
+				Name:        "third",
+				Script:      `printf '%s\n' "$LEGO_HOOK_VAR_HOST" {{ .Vars.port | shq }} "$LEGO_HOOK_VAR_PORT" "$LEGO_HOOK_VAR_UNIT" "$0" >> ` + output,
+				Templated:   true,
+				DefaultVars: map[string]string{"host": "c", "port": "22", "unit": "sshd"},
+				Vars:        map[string]string{"unit": "apache"},
+				Timeout:     time.Second,
+			},
+			// The default variables are only passed to their action.
+			&Action{
+				Name:    "fourth",
+				Script:  `printf '%s\n' "${LEGO_HOOK_VAR_PORT-unset}" "$0" >> ` + output,
+				Timeout: time.Second,
+			},
 		),
 	)
 
@@ -159,6 +173,13 @@ func Test_Manager_vars(t *testing.T) {
 		"b",
 		"nginx",
 		"second",
+		"a",
+		"22",
+		"22",
+		"apache",
+		"third",
+		"unset",
+		"fourth",
 	}
 
 	assert.Equal(t, expected, strings.Split(strings.TrimSpace(string(data)), "\n"))
