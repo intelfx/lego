@@ -27,6 +27,7 @@ func CreateRootFlags() []cli.Flag {
 
 	flags := []cli.Flag{
 		createConfigFlag(),
+		createCertFilterFlag(),
 		deployForceFlag,
 	}
 
@@ -782,6 +783,18 @@ func createConfigFlag() *cli.StringFlag {
 		Sources:  cli.EnvVars(toEnvName(FlgConfig)),
 		Usage:    "Path to the configuration file.",
 		Local:    true,
+	}
+}
+
+func createCertFilterFlag() cli.Flag {
+	return &cli.StringSliceFlag{
+		Category: categoryConfiguration,
+		Name:     FlgCertFilter,
+		Aliases:  []string{flgAliasCertName},
+		Sources:  cli.EnvVars(toEnvName(FlgCertFilter)),
+		Usage: "The certificate IDs/Names of the configuration file to process. By default, all the certificates are processed." +
+			" For multiple values either repeat the flag or provide a comma-separated list.",
+		Local: true,
 	}
 }
 
