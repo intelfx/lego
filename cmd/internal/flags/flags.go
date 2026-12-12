@@ -30,6 +30,7 @@ func CreateRootFlags() []cli.Flag {
 		deployForceFlag,
 	}
 
+	flags = append(flags, createRenewFlags(true)...)
 	flags = append(flags, createLogFlags()...)
 
 	return flags
