@@ -83,6 +83,45 @@ record post example.localhost foo
 	require.Equal(t, expected, string(data))
 }
 
+func TestChallengeHTTP_Run_renewForce(t *testing.T) {
+	loader.CleanLegoFiles(t.Context())
+
+	cfgPath := filepath.Join("fixtures", "lego_http-hooks.yml")
+
+	err := load.RunLego(t.Context(),
+		"--config", cfgPath,
+		"--log.level", "debug",
+	)
+	require.NoError(t, err)
+
+	err = load.RunLego(t.Context(),
+		"--config", cfgPath,
+		"--log.level", "debug",
+		"--renew-force",
+		"--no-random-sleep",
+	)
+	require.NoError(t, err)
+
+	data, err := os.ReadFile(filepath.Join(".lego", "hooks.log"))
+	require.NoError(t, err)
+
+	expected := `record pre example.localhost foo
+record deploy example.localhost foo
+record post example.localhost foo
+record pre example.localhost foo
+record deploy example.localhost foo
+record post example.localhost foo
+`
+
+	require.Equal(t, expected, string(data))
+
+	// The command-line options are not saved in the configuration backup.
+	data, err = os.ReadFile(filepath.Join(".lego", ".lego.bck.yaml"))
+	require.NoError(t, err)
+
+	require.NotContains(t, string(data), "disableRandomSleep")
+}
+
 func TestChallengeHTTP_Run_deployForce(t *testing.T) {
 	loader.CleanLegoFiles(t.Context())
 

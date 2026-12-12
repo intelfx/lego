@@ -27,6 +27,27 @@ lego will automatically find and use it when present.
 
 You can also pass a custom path with the `--config` flag.
 
+## Command-Line Overrides
+
+The following flags of `lego run` are also accepted by `lego`, and override the configuration of all the certificates:
+
+| Flag                           | Overridden option                       |
+|--------------------------------|-----------------------------------------|
+| `--renew-days`                 | `renew.days`                            |
+| `--reuse-key`                  | `renew.reuseKey`                        |
+| `--no-random-sleep`            | `renew.disableRandomSleep`              |
+| `--ari-disable`                | `renew.ari.disable`                     |
+| `--ari-wait-to-renew-duration` | `renew.ari.waitToRenewDuration`         |
+| `--renew-force`                | (none: renew even if not due)           |
+| `--deploy-force`               | (none: run the deploy hooks if not due) |
+
+The overrides are not saved in the configuration backup of the storage directory.
+For example, to renew all the certificates immediately:
+
+```bash
+lego --config .lego.yml --renew-force --no-random-sleep
+```
+
 ## Configuration File Structure
 
 The configuration file is organized in a way that makes it easy to understand and modify.
