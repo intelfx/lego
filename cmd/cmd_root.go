@@ -63,6 +63,25 @@ func rootRun(ctx context.Context, cmd *cli.Command) error {
 
 func getRootOptions(cmd *cli.Command) root.Options {
 	return root.Options{
+		RenewForce: cmd.Bool(flags.FlgRenewForce),
+		Renew: root.RenewOverrides{
+			Days:                   flagValue(cmd, flags.FlgRenewDays, cmd.Int),
+			ReuseKey:               flagValue(cmd, flags.FlgReuseKey, cmd.Bool),
+			DisableRandomSleep:     flagValue(cmd, flags.FlgNoRandomSleep, cmd.Bool),
+			ARIDisable:             flagValue(cmd, flags.FlgARIDisable, cmd.Bool),
+			ARIWaitToRenewDuration: flagValue(cmd, flags.FlgARIWaitToRenewDuration, cmd.Duration),
+		},
 		DeployForce: cmd.Bool(flags.FlgDeployForce),
 	}
+}
+
+// flagValue returns the value of the flag if it is set, or nil.
+func flagValue[T any](cmd *cli.Command, name string, get func(string) T) *T {
+	if !cmd.IsSet(name) {
+		return nil
+	}
+
+	value := get(name)
+
+	return &value
 }

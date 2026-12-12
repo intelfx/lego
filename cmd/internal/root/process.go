@@ -127,13 +127,18 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 			continue
 		}
 
+		// The configuration is not modified, because it is saved in the configuration backup.
+		certConfig := *cert
+		certConfig.Renew = opts.Renew.apply(cert.Renew)
+
 		// Renew
 		rp := &renewProcessor{
-			certConfig:   cert,
+			certConfig:   &certConfig,
 			lazyClient:   lazySetup,
 			certsStorage: store.Certificate,
 			hookManager:  hookManager,
 			renewClock:   clock.NewRenewClock(0),
+			renewForce:   opts.RenewForce,
 			deployForce:  opts.DeployForce,
 		}
 

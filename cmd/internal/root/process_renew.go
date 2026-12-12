@@ -34,6 +34,9 @@ type renewProcessor struct {
 
 	renewClock *clock.RenewClock
 
+	// renewForce renews a certificate that is not due for renewal.
+	renewForce bool
+
 	// deployForce runs the deploy hooks of a certificate that is not due for renewal.
 	deployForce bool
 }
@@ -75,7 +78,7 @@ func (p *renewProcessor) renewForDomains(ctx context.Context, certID string, res
 			return err
 		}
 
-		if ariRenewalTime == nil && !p.renewClock.IsInRenewalPeriod(cert, certID, p.certConfig.Renew.Days) {
+		if ariRenewalTime == nil && !p.renewForce && !p.renewClock.IsInRenewalPeriod(cert, certID, p.certConfig.Renew.Days) {
 			return p.notRenewed(ctx, certID, resource)
 		}
 	} else {
@@ -175,7 +178,7 @@ func (p *renewProcessor) renewForCSR(ctx context.Context, certID string, resourc
 			return fmt.Errorf("CSR: %w", err)
 		}
 
-		if ariRenewalTime == nil && !p.renewClock.IsInRenewalPeriod(cert, certID, p.certConfig.Renew.Days) {
+		if ariRenewalTime == nil && !p.renewForce && !p.renewClock.IsInRenewalPeriod(cert, certID, p.certConfig.Renew.Days) {
 			return p.notRenewed(ctx, certID, resource)
 		}
 	} else {
