@@ -9,6 +9,9 @@ import (
 // Options are the command-line options of the configuration file mode.
 // They are not stored in the configuration, so they are not saved in the configuration backup.
 type Options struct {
+	// CertificateIDs are the IDs of the certificates to process. If empty, all the certificates are processed.
+	CertificateIDs []string
+
 	// RenewForce renews the certificates even if they are not due for renewal.
 	RenewForce bool
 

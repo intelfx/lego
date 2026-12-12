@@ -63,7 +63,8 @@ func rootRun(ctx context.Context, cmd *cli.Command) error {
 
 func getRootOptions(cmd *cli.Command) root.Options {
 	return root.Options{
-		RenewForce: cmd.Bool(flags.FlgRenewForce),
+		CertificateIDs: cmd.StringSlice(flags.FlgCertFilter),
+		RenewForce:     cmd.Bool(flags.FlgRenewForce),
 		Renew: root.RenewOverrides{
 			Days:                   flagValue(cmd, flags.FlgRenewDays, cmd.Int),
 			ReuseKey:               flagValue(cmd, flags.FlgReuseKey, cmd.Bool),

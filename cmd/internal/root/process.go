@@ -25,6 +25,12 @@ import (
 
 // Process obtains or renews the certificates of the configuration.
 func Process(ctx context.Context, cfg *configuration.Configuration, opts Options) error {
+	for _, certID := range opts.CertificateIDs {
+		if _, ok := cfg.Certificates[certID]; !ok {
+			return fmt.Errorf("certificate %q not found in the configuration", certID)
+		}
+	}
+
 	archiver := storage.NewArchiver(cfg.Storage)
 
 	err := archiver.Accounts(cfg)
@@ -45,7 +51,9 @@ func process(ctx context.Context, cfg *configuration.Configuration, opts Options
 
 	store := storage.New(cfg.Storage)
 
-	for _, accountNode := range configuration.LookupChallenges(cfg, nil) {
+	filter := &configuration.Filter{CertificateIDs: opts.CertificateIDs}
+
+	for _, accountNode := range configuration.LookupChallenges(cfg, filter) {
 		account, err := store.Account.Get(accountNode.ServerConfig.URL, accountNode.KeyType, accountNode.Email, accountNode.ID)
 		if err != nil {
 			return err
