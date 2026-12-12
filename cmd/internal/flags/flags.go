@@ -66,9 +66,26 @@ func CreateRunFlags() []cli.Flag {
 }
 
 func CreateRenewFlags() []cli.Flag {
+	flags := createRenewFlags(false)
+
+	flags = append(flags,
+		&cli.BoolFlag{
+			Category: categoryRenew,
+			Name:     FlgForceCertDomains,
+			Sources:  cli.EnvVars(toEnvName(FlgForceCertDomains)),
+			Usage:    "Check and ensure that the cert's domain list matches those passed in the domains argument.",
+		},
+	)
+
+	return flags
+}
+
+// createRenewFlags creates the renewal flags that are shared by the run command and the configuration file mode.
+func createRenewFlags(local bool) []cli.Flag {
 	return []cli.Flag{
 		&cli.IntFlag{
 			Category: categoryRenew,
+			Local:    local,
 			Name:     FlgRenewDays,
 			Sources:  cli.EnvVars(toEnvName(FlgRenewDays)),
 			Usage: "The number of days left on a certificate to renew it." +
@@ -76,40 +93,39 @@ func CreateRenewFlags() []cli.Flag {
 		},
 		&cli.BoolFlag{
 			Category: categoryRenew,
+			Local:    local,
 			Name:     FlgRenewForce,
 			Sources:  cli.EnvVars(toEnvName(FlgRenewForce)),
 			Usage:    "Force the renewal of the certificate even if it is not due for renewal yet.",
 		},
 		&cli.BoolFlag{
 			Category: categoryRenew,
+			Local:    local,
 			Name:     FlgARIDisable,
 			Sources:  cli.EnvVars(toEnvName(FlgARIDisable)),
 			Usage:    "(ARI) Do not use the renewalInfo endpoint (RFC9773) to check if a certificate should be renewed.",
 		},
 		&cli.DurationFlag{
 			Category: categoryRenew,
+			Local:    local,
 			Name:     FlgARIWaitToRenewDuration,
 			Sources:  cli.EnvVars(toEnvName(FlgARIWaitToRenewDuration)),
 			Usage:    "(ARI) The maximum duration you're willing to sleep for a renewal time returned by the renewalInfo endpoint.",
 		},
 		&cli.BoolFlag{
 			Category: categoryRenew,
+			Local:    local,
 			Name:     FlgReuseKey,
 			Sources:  cli.EnvVars(toEnvName(FlgReuseKey)),
 			Usage:    "Used to indicate you want to reuse the current certificate private key for the new certificate.",
 		},
 		&cli.BoolFlag{
 			Category: categoryRenew,
+			Local:    local,
 			Name:     FlgNoRandomSleep,
 			Sources:  cli.EnvVars(toEnvName(FlgNoRandomSleep)),
 			Usage: "Do not add a random sleep before the renewal." +
 				" We do not recommend using this flag if you are doing your renewals in an automated way.",
-		},
-		&cli.BoolFlag{
-			Category: categoryRenew,
-			Name:     FlgForceCertDomains,
-			Sources:  cli.EnvVars(toEnvName(FlgForceCertDomains)),
-			Usage:    "Check and ensure that the cert's domain list matches those passed in the domains argument.",
 		},
 	}
 }
