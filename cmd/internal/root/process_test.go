@@ -17,6 +17,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestProcess_unknownCertificate(t *testing.T) {
+	cfg := &configuration.Configuration{
+		Storage: t.TempDir(),
+		Certificates: map[string]*configuration.Certificate{
+			"a": {ID: "a"},
+		},
+	}
+
+	err := Process(t.Context(), cfg, Options{CertificateIDs: []string{"a", "b"}})
+	require.EqualError(t, err, `certificate "b" not found in the configuration`)
+}
+
 func Test_withCertificateHooks(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("skipping test on Windows")

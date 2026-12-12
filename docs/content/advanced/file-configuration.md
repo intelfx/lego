@@ -48,6 +48,17 @@ For example, to renew all the certificates immediately:
 lego --config .lego.yml --renew-force --no-random-sleep
 ```
 
+## Other Command-Line Options
+
+To only process some of the certificates, pass their names with `--cert-name` (`-c`):
+
+```bash
+lego --config .lego.yml --cert-name example.com --cert-name example.org --deploy-force
+```
+
+The other certificates are not obtained or renewed, and their hooks are not run.
+An unknown certificate name is an error.
+
 ## Configuration File Structure
 
 The configuration file is organized in a way that makes it easy to understand and modify.

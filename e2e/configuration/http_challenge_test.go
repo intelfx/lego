@@ -83,6 +83,31 @@ record post example.localhost foo
 	require.Equal(t, expected, string(data))
 }
 
+func TestChallengeHTTP_Run_certNames(t *testing.T) {
+	loader.CleanLegoFiles(t.Context())
+
+	cfgPath := filepath.Join("fixtures", "lego_http-cert-names.yml")
+
+	err := load.RunLego(t.Context(),
+		"--config", cfgPath,
+		"--log.level", "debug",
+		"--cert-name", "lego.localhost",
+	)
+	require.NoError(t, err)
+
+	data, err := os.ReadFile(filepath.Join(".lego", "hooks.log"))
+	require.NoError(t, err)
+
+	require.Equal(t, "record lego.localhost\n", string(data))
+
+	err = load.RunLego(t.Context(),
+		"--config", cfgPath,
+		"--log.level", "debug",
+		"--cert-name", "unknown.localhost",
+	)
+	require.Error(t, err)
+}
+
 func TestChallengeHTTP_Run_renewForce(t *testing.T) {
 	loader.CleanLegoFiles(t.Context())
 
