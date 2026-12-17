@@ -14,6 +14,20 @@ import (
 	"github.com/go-acme/lego/v5/log"
 )
 
+// Error is the error of a failed hook.
+type Error struct {
+	stage string
+	err   error
+}
+
+func (e *Error) Error() string {
+	return e.stage + " hook: " + e.err.Error()
+}
+
+func (e *Error) Unwrap() error {
+	return e.err
+}
+
 // Manager manages hooks.
 type Manager struct {
 	certsStorage *storage.CertificatesStorage
@@ -133,7 +147,7 @@ func (h *Manager) Post(ctx context.Context) error {
 	}
 
 	if len(errs) > 0 {
-		return fmt.Errorf("post hook: %w", errors.Join(errs...))
+		return &Error{stage: "post", err: errors.Join(errs...)}
 	}
 
 	return nil
@@ -146,7 +160,7 @@ func (h *Manager) preLaunch(ctx context.Context, certID string, domains []string
 	if err != nil {
 		log.Error("Pre hook.", log.ErrorAttr(err))
 
-		return fmt.Errorf("pre hook: %w", err)
+		return &Error{stage: "pre", err: err}
 	}
 
 	return nil
@@ -157,7 +171,7 @@ func (h *Manager) deployLaunch(ctx context.Context) error {
 	if err != nil {
 		log.Error("Deploy hook.", log.ErrorAttr(err))
 
-		return fmt.Errorf("deploy hook: %w", err)
+		return &Error{stage: "deploy", err: err}
 	}
 
 	return nil
