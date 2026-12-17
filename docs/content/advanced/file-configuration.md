@@ -59,6 +59,9 @@ lego --config .lego.yml --cert-name example.com --cert-name example.org --deploy
 The other certificates are not obtained or renewed, and their hooks are not run.
 An unknown certificate name is an error.
 
+A failure stops lego, and the remaining certificates are not processed.
+To process them anyway after a hook failure, use [`--keep-going-hooks`]({{% ref "advanced/hooks/#hook-failures" %}}).
+
 ## Configuration File Structure
 
 The configuration file is organized in a way that makes it easy to understand and modify.

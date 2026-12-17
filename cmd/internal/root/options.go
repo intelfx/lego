@@ -20,6 +20,9 @@ type Options struct {
 
 	// DeployForce runs the deploy hooks of the certificates that are not due for renewal.
 	DeployForce bool
+
+	// KeepGoingHooks processes the other certificates after a hook failure of a certificate.
+	KeepGoingHooks bool
 }
 
 // RenewOverrides are the renewal options of the certificates that are overridden by the command line.

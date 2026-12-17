@@ -36,6 +36,7 @@ lego [options]
 | Flag | Env Var | Usage |
 |------|-------|-------|
 | `--deploy-force` | `LEGO_DEPLOY_FORCE` | Run the deploy hooks even if the certificate is not due for renewal.  |
+| `--keep-going-hooks` | `LEGO_KEEP_GOING_HOOKS` | Continue with the other certificates after a hook failure. The command fails at the end.  |
 
 #### Flags related to logs:
 
