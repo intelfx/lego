@@ -138,6 +138,7 @@ const (
 	FlgDeployForce       = "deploy-force"
 	FlgPostHook          = "post-hook"
 	FlgPostHookTimeout   = "post-hook-timeout"
+	FlgKeepGoingHooks    = "keep-going-hooks"
 )
 
 // Flag names related to logs.

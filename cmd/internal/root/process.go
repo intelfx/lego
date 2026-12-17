@@ -20,6 +20,7 @@ import (
 	"github.com/go-acme/lego/v5/cmd/internal/storage"
 	"github.com/go-acme/lego/v5/internal/dotenv"
 	"github.com/go-acme/lego/v5/lego"
+	"github.com/go-acme/lego/v5/log"
 	"github.com/go-acme/lego/v5/registration"
 )
 
@@ -43,10 +44,14 @@ func Process(ctx context.Context, cfg *configuration.Configuration, opts Options
 		return err
 	}
 
-	return process(ctx, cfg, opts)
+	failures := &failures{opts: opts}
+
+	err = process(ctx, cfg, opts, failures)
+
+	return errors.Join(append(failures.errs, err)...)
 }
 
-func process(ctx context.Context, cfg *configuration.Configuration, opts Options) error {
+func process(ctx context.Context, cfg *configuration.Configuration, opts Options, failures *failures) error {
 	networkStack := getNetworkStack(cfg)
 
 	store := storage.New(cfg.Storage)
@@ -75,7 +80,7 @@ func process(ctx context.Context, cfg *configuration.Configuration, opts Options
 		)
 
 		for _, chlgNode := range accountNode.Children {
-			err := processChallenges(ctx, lazyClient, chlgNode, store, hm, cfg, networkStack, opts)
+			err := processChallenges(ctx, lazyClient, chlgNode, store, hm, cfg, networkStack, opts, failures)
 			if err != nil {
 				return err
 			}
@@ -85,7 +90,7 @@ func process(ctx context.Context, cfg *configuration.Configuration, opts Options
 	return nil
 }
 
-func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *configuration.ChallengeNode, store *storage.Storage, hm *hook.Manager, cfg *configuration.Configuration, networkStack challenge.NetworkStack, opts Options) error {
+func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *configuration.ChallengeNode, store *storage.Storage, hm *hook.Manager, cfg *configuration.Configuration, networkStack challenge.NetworkStack, opts Options, failures *failures) error {
 	if chlgNode.DNS != nil {
 		cleanUp, err := dotenv.Load(chlgNode.DNS.EnvFile)
 
@@ -128,7 +133,7 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 		if resource == nil {
 			// Run
 			err = obtain(ctx, lazySetup, cert.ID, cert, store.Certificate, hookManager)
-			if err != nil {
+			if err != nil && !failures.keepGoing(fmt.Errorf("certificate '%s': %w", cert.ID, err)) {
 				return err
 			}
 
@@ -151,12 +156,33 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 		}
 
 		err = rp.renew(ctx, cert.ID, resource)
-		if err != nil {
+		if err != nil && !failures.keepGoing(fmt.Errorf("certificate '%s': %w", cert.ID, err)) {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// failures records the failures after which the other certificates are processed.
+type failures struct {
+	opts Options
+	errs []error
+}
+
+// keepGoing reports whether the other certificates are processed after the failure.
+// If so, the failure is recorded.
+func (f *failures) keepGoing(err error) bool {
+	_, isHook := errors.AsType[*hook.Error](err)
+	if !isHook || !f.opts.KeepGoingHooks {
+		return false
+	}
+
+	log.Error("Continuing with the other certificates.", log.ErrorAttr(err))
+
+	f.errs = append(f.errs, err)
+
+	return true
 }
 
 func getNetworkStack(cfg *configuration.Configuration) challenge.NetworkStack {

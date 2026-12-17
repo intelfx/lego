@@ -151,6 +151,21 @@ the string is split on spaces, so arguments containing spaces are not supported.
 {{% /tab %}}
 {{< /tabs >}}
 
+## Hook Failures
+
+A failure of a pre-hook or a deploy-hook stops lego, and the remaining certificates of the configuration file are not processed.
+
+With `--keep-going-hooks` (or `LEGO_KEEP_GOING_HOOKS=true`), the remaining certificates are processed after a hook failure, and lego exits with an error at the end:
+
+```bash
+lego --config .lego.yaml --keep-going-hooks
+```
+
+The certificate with the failure is handled as without `--keep-going-hooks`:
+
+- After a pre-hook failure, the certificate is not obtained or renewed.
+- After a deploy-hook failure, the next deploy-hooks of the certificate are not run.
+
 ## Hook Scripts
 
 {{% notice note %}}

@@ -184,6 +184,23 @@ record deploy example.localhost foo
 	require.Equal(t, expected, string(data))
 }
 
+func TestChallengeHTTP_Run_keepGoingHooks(t *testing.T) {
+	loader.CleanLegoFiles(t.Context())
+
+	err := load.RunLego(t.Context(),
+		"--config", filepath.Join("fixtures", "lego_http-keep-going-hooks.yml"),
+		"--log.level", "debug",
+		"--keep-going-hooks",
+	)
+	require.Error(t, err)
+
+	data, err := os.ReadFile(filepath.Join(".lego", "hooks.log"))
+	require.NoError(t, err)
+
+	// The deploy hooks of the other certificate are run, but not the ones after the failure.
+	require.Equal(t, "record lego.localhost\n", string(data))
+}
+
 func TestChallengeHTTP_Run_deferredHooks(t *testing.T) {
 	loader.CleanLegoFiles(t.Context())
 

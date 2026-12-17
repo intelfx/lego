@@ -29,6 +29,7 @@ func CreateRootFlags() []cli.Flag {
 		createConfigFlag(),
 		createCertFilterFlag(),
 		deployForceFlag,
+		createKeepGoingHooksFlag(),
 	}
 
 	flags = append(flags, createRenewFlags(true)...)
@@ -775,6 +776,16 @@ func createDeployForceFlag() *cli.BoolFlag {
 		Name:     FlgDeployForce,
 		Sources:  cli.EnvVars(toEnvName(FlgDeployForce)),
 		Usage:    "Run the deploy hooks even if the certificate is not due for renewal.",
+	}
+}
+
+func createKeepGoingHooksFlag() cli.Flag {
+	return &cli.BoolFlag{
+		Category: categoryHooks,
+		Name:     FlgKeepGoingHooks,
+		Sources:  cli.EnvVars(toEnvName(FlgKeepGoingHooks)),
+		Usage:    "Continue with the other certificates after a hook failure. The command fails at the end.",
+		Local:    true,
 	}
 }
 
