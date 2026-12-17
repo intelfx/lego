@@ -51,6 +51,7 @@ lego [options]
 |------|-------|-------|
 | `--cert-name string`, `-c string` | `LEGO_CERT_NAME` | The certificate IDs/Names of the configuration file to process. By default, all the certificates are processed. For multiple values either repeat the flag or provide a comma-separated list.  |
 | `--config string` | `LEGO_CONFIG` | Path to the configuration file.  |
+| `--keep-going-obtain` | `LEGO_KEEP_GOING_OBTAIN` | Continue with the other certificates after a failure to obtain or renew a certificate. The command fails at the end.  |
 """
 
 [[command]]
