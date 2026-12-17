@@ -201,7 +201,7 @@ func Test_Manager_errors(t *testing.T) {
 				WithDeploy("echo Deploy Hook", 1*time.Second),
 				WithPost("echo Post Hook", 1*time.Second),
 			},
-			requirePre:    require.Error,
+			requirePre:    requireHookError,
 			requireDeploy: require.NoError,
 			requirePost:   require.NoError,
 		},
@@ -213,7 +213,7 @@ func Test_Manager_errors(t *testing.T) {
 				WithPost("echo Post Hook", 1*time.Second),
 			},
 			requirePre:    require.NoError,
-			requireDeploy: require.Error,
+			requireDeploy: requireHookError,
 			requirePost:   require.NoError,
 		},
 		{
@@ -225,7 +225,7 @@ func Test_Manager_errors(t *testing.T) {
 			},
 			requirePre:    require.NoError,
 			requireDeploy: require.NoError,
-			requirePost:   require.Error,
+			requirePost:   requireHookError,
 		},
 	}
 
@@ -503,4 +503,8 @@ func Test_Manager_DeploySaved(t *testing.T) {
 			assert.Equal(t, test.issuer, ok)
 		})
 	}
+}
+
+func requireHookError(t require.TestingT, err error, msgAndArgs ...any) {
+	require.ErrorAs(t, err, new(*Error), msgAndArgs...)
 }
