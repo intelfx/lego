@@ -61,6 +61,10 @@ func process(ctx context.Context, cfg *configuration.Configuration, opts Options
 	for _, accountNode := range configuration.LookupChallenges(cfg, filter) {
 		account, err := store.Account.Get(accountNode.ServerConfig.URL, accountNode.KeyType, accountNode.Email, accountNode.ID)
 		if err != nil {
+			if failures.keepGoing(fmt.Errorf("account '%s': %w", accountNode.ID, err)) {
+				continue
+			}
+
 			return err
 		}
 
@@ -70,7 +74,13 @@ func process(ctx context.Context, cfg *configuration.Configuration, opts Options
 
 		err = handleRegistration(ctx, lazyClient, accountNode.Account, store.Account, account, true)
 		if err != nil {
-			return fmt.Errorf("registration: %w", err)
+			err = fmt.Errorf("registration: %w", err)
+
+			if failures.keepGoing(fmt.Errorf("account '%s': %w", accountNode.ID, err)) {
+				continue
+			}
+
+			return err
 		}
 
 		hm := hook.NewManager(
@@ -97,7 +107,13 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 		defer cleanUp()
 
 		if err != nil {
-			return fmt.Errorf("load environment variables: %w", err)
+			err = fmt.Errorf("load environment variables: %w", err)
+
+			if failures.keepGoing(fmt.Errorf("challenge '%s': %w", chlgNode.ID, err)) {
+				return nil
+			}
+
+			return err
 		}
 	}
 
@@ -126,7 +142,13 @@ func processChallenges(ctx context.Context, lazyClient lzSetUp, chlgNode *config
 		if err != nil {
 			_, ok := errors.AsType[*fs.PathError](err)
 			if !ok {
-				return fmt.Errorf("reading certificate resource file for %q: %w", cert.ID, err)
+				err = fmt.Errorf("reading certificate resource file for %q: %w", cert.ID, err)
+
+				if failures.keepGoing(err) {
+					continue
+				}
+
+				return err
 			}
 		}
 
@@ -173,8 +195,12 @@ type failures struct {
 // keepGoing reports whether the other certificates are processed after the failure.
 // If so, the failure is recorded.
 func (f *failures) keepGoing(err error) bool {
-	_, isHook := errors.AsType[*hook.Error](err)
-	if !isHook || !f.opts.KeepGoingHooks {
+	keepGoing := f.opts.KeepGoingObtain
+	if _, ok := errors.AsType[*hook.Error](err); ok {
+		keepGoing = f.opts.KeepGoingHooks
+	}
+
+	if !keepGoing {
 		return false
 	}
 

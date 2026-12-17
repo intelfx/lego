@@ -60,7 +60,16 @@ The other certificates are not obtained or renewed, and their hooks are not run.
 An unknown certificate name is an error.
 
 A failure stops lego, and the remaining certificates are not processed.
-To process them anyway after a hook failure, use [`--keep-going-hooks`]({{% ref "advanced/hooks/#hook-failures" %}}).
+To process them anyway, use:
+
+- [`--keep-going-hooks`]({{% ref "advanced/hooks/#hook-failures" %}}) (or `LEGO_KEEP_GOING_HOOKS=true`) after a hook failure.
+- `--keep-going-obtain` (or `LEGO_KEEP_GOING_OBTAIN=true`) after any other failure (e.g. to register an account, or to obtain or renew a certificate).
+
+In both cases, lego exits with an error at the end.
+
+```bash
+lego --config .lego.yml --keep-going-hooks --keep-going-obtain
+```
 
 ## Configuration File Structure
 

@@ -28,6 +28,7 @@ func CreateRootFlags() []cli.Flag {
 	flags := []cli.Flag{
 		createConfigFlag(),
 		createCertFilterFlag(),
+		createKeepGoingObtainFlag(),
 		deployForceFlag,
 		createKeepGoingHooksFlag(),
 	}
@@ -806,6 +807,16 @@ func createCertFilterFlag() cli.Flag {
 		Usage: "The certificate IDs/Names of the configuration file to process. By default, all the certificates are processed." +
 			" For multiple values either repeat the flag or provide a comma-separated list.",
 		Local: true,
+	}
+}
+
+func createKeepGoingObtainFlag() cli.Flag {
+	return &cli.BoolFlag{
+		Category: categoryConfiguration,
+		Name:     FlgKeepGoingObtain,
+		Sources:  cli.EnvVars(toEnvName(FlgKeepGoingObtain)),
+		Usage:    "Continue with the other certificates after a failure to obtain or renew a certificate. The command fails at the end.",
+		Local:    true,
 	}
 }
 

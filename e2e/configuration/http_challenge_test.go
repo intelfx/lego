@@ -201,6 +201,23 @@ func TestChallengeHTTP_Run_keepGoingHooks(t *testing.T) {
 	require.Equal(t, "record lego.localhost\n", string(data))
 }
 
+func TestChallengeHTTP_Run_keepGoingObtain(t *testing.T) {
+	loader.CleanLegoFiles(t.Context())
+
+	err := load.RunLego(t.Context(),
+		"--config", filepath.Join("fixtures", "lego_http-keep-going-obtain.yml"),
+		"--log.level", "debug",
+		"--keep-going-obtain",
+	)
+	require.Error(t, err)
+
+	data, err := os.ReadFile(filepath.Join(".lego", "hooks.log"))
+	require.NoError(t, err)
+
+	// The other certificate is obtained.
+	require.Equal(t, "record lego.localhost\n", string(data))
+}
+
 func TestChallengeHTTP_Run_deferredHooks(t *testing.T) {
 	loader.CleanLegoFiles(t.Context())
 

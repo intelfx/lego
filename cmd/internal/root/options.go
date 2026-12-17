@@ -23,6 +23,9 @@ type Options struct {
 
 	// KeepGoingHooks processes the other certificates after a hook failure of a certificate.
 	KeepGoingHooks bool
+
+	// KeepGoingObtain processes the other certificates after a failure to obtain or renew a certificate.
+	KeepGoingObtain bool
 }
 
 // RenewOverrides are the renewal options of the certificates that are overridden by the command line.

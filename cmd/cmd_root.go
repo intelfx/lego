@@ -72,8 +72,9 @@ func getRootOptions(cmd *cli.Command) root.Options {
 			ARIDisable:             flagValue(cmd, flags.FlgARIDisable, cmd.Bool),
 			ARIWaitToRenewDuration: flagValue(cmd, flags.FlgARIWaitToRenewDuration, cmd.Duration),
 		},
-		DeployForce:    cmd.Bool(flags.FlgDeployForce),
-		KeepGoingHooks: cmd.Bool(flags.FlgKeepGoingHooks),
+		DeployForce:     cmd.Bool(flags.FlgDeployForce),
+		KeepGoingHooks:  cmd.Bool(flags.FlgKeepGoingHooks),
+		KeepGoingObtain: cmd.Bool(flags.FlgKeepGoingObtain),
 	}
 }
 
