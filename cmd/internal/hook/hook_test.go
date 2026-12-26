@@ -9,7 +9,7 @@ import (
 )
 
 func Test_Launch(t *testing.T) {
-	err := Launch(t.Context(), "echo", []string{"foo"}, 1*time.Second, nil)
+	err := Launch(t.Context(), []string{"echo", "foo"}, 1*time.Second, nil)
 	require.NoError(t, err)
 }
 
@@ -20,34 +20,31 @@ func Test_Launch_errors(t *testing.T) {
 
 	testCases := []struct {
 		desc     string
-		command  string
-		args     []string
+		argv     []string
 		timeout  time.Duration
 		expected string
 	}{
 		{
 			desc:     "kill the hook",
-			command:  "sleep",
-			args:     []string{"5"},
+			argv:     []string{"sleep", "5"},
 			timeout:  1 * time.Second,
 			expected: "hook timed out",
 		},
 		{
 			desc:     "context timeout on Start",
-			command:  "echo",
-			args:     []string{"foo"},
+			argv:     []string{"echo", "foo"},
 			timeout:  1 * time.Nanosecond,
 			expected: "start command: context deadline exceeded",
 		},
 		{
 			desc:     "multiple short sleeps",
-			command:  "./testdata/sleepy.sh",
+			argv:     []string{"./testdata/sleepy.sh"},
 			timeout:  1 * time.Second,
 			expected: "hook timed out",
 		},
 		{
 			desc:     "long sleep",
-			command:  "./testdata/sleeping_beauty.sh",
+			argv:     []string{"./testdata/sleeping_beauty.sh"},
 			timeout:  1 * time.Second,
 			expected: "hook timed out",
 		},
@@ -57,7 +54,7 @@ func Test_Launch_errors(t *testing.T) {
 		t.Run(test.desc, func(t *testing.T) {
 			t.Parallel()
 
-			err := Launch(t.Context(), test.command, test.args, test.timeout, nil)
+			err := Launch(t.Context(), test.argv, test.timeout, nil)
 			require.EqualError(t, err, test.expected)
 		})
 	}

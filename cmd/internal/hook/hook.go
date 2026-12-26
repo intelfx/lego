@@ -11,15 +11,15 @@ import (
 )
 
 // Launch executes a command.
-func Launch(ctx context.Context, command string, args []string, timeout time.Duration, env []string) error {
-	if command == "" {
+func Launch(ctx context.Context, argv []string, timeout time.Duration, env []string) error {
+	if len(argv) == 0 {
 		return nil
 	}
 
 	ctxCmd, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctxCmd, command, args...)
+	cmd := exec.CommandContext(ctxCmd, argv[0], argv[1:]...)
 
 	cmd.Env = append(os.Environ(), env...)
 

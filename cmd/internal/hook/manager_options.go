@@ -11,48 +11,24 @@ type Option func(m *Manager)
 // Noop is a no-op option.
 func Noop(m *Manager) {}
 
-// WithPre sets the pre-hook.
+// WithPre adds a pre-hook.
 func WithPre(cmd string, args []string, timeout time.Duration) Option {
 	return func(m *Manager) {
-		if cmd == "" {
-			return
-		}
-
-		m.pre = &Action{
-			Cmd:     cmd,
-			Args:    args,
-			Timeout: timeout,
-		}
+		m.pre = appendCommand(m.pre, cmd, args, timeout)
 	}
 }
 
-// WithDeploy sets the deploy-hook.
+// WithDeploy adds a deploy-hook.
 func WithDeploy(cmd string, args []string, timeout time.Duration) Option {
 	return func(m *Manager) {
-		if cmd == "" {
-			return
-		}
-
-		m.deploy = &Action{
-			Cmd:     cmd,
-			Args:    args,
-			Timeout: timeout,
-		}
+		m.deploy = appendCommand(m.deploy, cmd, args, timeout)
 	}
 }
 
-// WithPost sets the post-hook.
+// WithPost adds a post-hook.
 func WithPost(cmd string, args []string, timeout time.Duration) Option {
 	return func(m *Manager) {
-		if cmd == "" {
-			return
-		}
-
-		m.post = &Action{
-			Cmd:     cmd,
-			Args:    args,
-			Timeout: timeout,
-		}
+		m.post = appendCommand(m.post, cmd, args, timeout)
 	}
 }
 
@@ -65,4 +41,16 @@ func WithAccountMetadata(account *storage.Account) Option {
 
 		addAccountMetadata(&m.metadata, account)
 	}
+}
+
+// appendCommand appends a command to the actions.
+func appendCommand(actions []*Action, cmd string, args []string, timeout time.Duration) []*Action {
+	if cmd == "" {
+		return actions
+	}
+
+	return append(actions, &Action{
+		Argv:    append([]string{cmd}, args...),
+		Timeout: timeout,
+	})
 }
